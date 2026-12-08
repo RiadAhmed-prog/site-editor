@@ -154,14 +154,39 @@ export function richInput(obj, key, opts) {
   }
 
   box.addEventListener('input', sync);
+  // In a list of paragraphs, Enter moves the words after the cursor into a new paragraph below.
+  function splitAtCursor() {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !box.contains(sel.anchorNode)) return;
+    var r = sel.getRangeAt(0);
+    r.deleteContents();
+    var tail = document.createRange();
+    tail.setStart(r.endContainer, r.endOffset);
+    tail.setEnd(box, box.childNodes.length);
+    var holder = document.createElement('div');
+    holder.appendChild(tail.extractContents());
+    sync();
+    opts.onParagraphs([fromDOM(holder).replace(/\s+/g, ' ').trim()]);
+  }
+
   box.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') e.preventDefault();  // each box is one paragraph
+    if (e.key === 'Enter') {
+      e.preventDefault();  // each box is one paragraph
+      if (opts.onParagraphs && !e.shiftKey) splitAtCursor();
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openLink(); }
   });
   box.addEventListener('paste', function (e) {
     e.preventDefault();  // paste words only, never someone else's fonts and colors
-    var t = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\s+/g, ' ');
-    document.execCommand('insertText', false, t);
+    var raw = (e.clipboardData || window.clipboardData).getData('text/plain');
+    var paras = opts.onParagraphs ? raw.split(/\n\s*\n/).map(function (p) { return p.replace(/\s+/g, ' ').trim(); }).filter(Boolean) : [];
+    if (paras.length > 1) {
+      document.execCommand('insertText', false, paras[0]);
+      sync();
+      opts.onParagraphs(paras.slice(1));
+      return;
+    }
+    document.execCommand('insertText', false, raw.replace(/\s+/g, ' '));
   });
   box.addEventListener('drop', function (e) { e.preventDefault(); });
   box.addEventListener('dblclick', function (e) {

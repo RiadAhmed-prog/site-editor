@@ -40,13 +40,27 @@ export function plain(text) {
 }
 
 var toastTimer = null;
+var lastUndo = null;   // the most recent "Undo", also reachable with Ctrl+Z
 export function toast(text, actionLabel, action) {
   var t = $('#toast');
+  function run() { t.hidden = true; if (lastUndo === run) lastUndo = null; action(); }
+  if (actionLabel === 'Undo') lastUndo = run;
   fill(t, h('span', { text: text }),
-    actionLabel ? h('button', { type: 'button', text: actionLabel, onclick: function () { t.hidden = true; action(); } }) : null);
+    actionLabel ? h('button', { type: 'button', text: actionLabel + (actionLabel === 'Undo' ? ' (Ctrl+Z)' : ''), onclick: run }) : null);
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { t.hidden = true; }, actionLabel ? 8000 : 4000);
+  toastTimer = setTimeout(function () { t.hidden = true; }, actionLabel ? 15000 : 4000);
+}
+
+export function undoLast() {
+  if (!lastUndo) return false;
+  lastUndo();
+  return true;
+}
+
+export function forgetUndo() {
+  lastUndo = null;
+  $('#toast').hidden = true;
 }
 
 export function confirmBox(title, text, yesLabel) {

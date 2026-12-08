@@ -165,10 +165,10 @@ def existing_paths(site):
 
 def describe(path, site):
     labels = [
-        ('_content/', 'Page text'), ('index.html', None), ('.nojekyll', None), ('style.css', 'Page design'),
-        ('script.js', 'Page behavior'), (content.cv_file(site), 'CV (PDF)'), ('assets/icon-', 'Browser tab icon'),
-        ('assets/uploads/photo-', 'Photo'), ('assets/uploads/', 'Picture or clip'), ('videos/', 'Video'),
-        ('assets/', 'Picture or clip'),
+        ('_content/', 'Page text'), ('index.html', None), ('.nojekyll', None), ('style.css', 'Website files'),
+        ('script.js', 'Website files'), (content.cv_file(site), 'CV (PDF)'), ('assets/icon-', 'Website files'),
+        ('assets/uploads/photo-', 'Photo'), ('assets/uploads/', 'Picture or video'), ('videos/', 'Video'),
+        ('assets/placeholder-photo', 'Website files'), ('assets/', 'Picture or video'),
     ]
     for prefix, label in labels:
         if path.startswith(prefix):

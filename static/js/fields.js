@@ -66,13 +66,30 @@ export function addButton(label, onclick) {
   return h('button', { type: 'button', class: 'btn add', text: '+ ' + label, onclick: onclick });
 }
 
+var EMAIL = /^[^@\s/:]+@[^@\s/]+\.[a-z]{2,}$/i;
+
 export function linkRows(list, opts) {
   opts = opts || {};
   var rows = h('div', { class: 'mini-rows' });
+  if (list.length) {
+    rows.append(h('div', { class: 'mini-row mini-head', 'aria-hidden': 'true' },
+      h('span', { text: 'Text shown' }), h('span', { text: 'Goes to (web address or e-mail)' }), h('span', {})));
+  }
   list.forEach(function (link, i) {
-    rows.append(h('div', { class: 'mini-row' },
-      textInput(link, 'label', { placeholder: opts.labelPh || 'Label' }),
-      textInput(link, 'url', { placeholder: opts.urlPh || 'https://…' }),
+    var before = (link.label || '').trim();
+    var url = textInput(link, 'url', { placeholder: opts.urlPh || 'https://…' });
+    url.setAttribute('aria-label', 'Where link ' + (i + 1) + ' goes');
+    var label = textInput(link, 'label', { placeholder: opts.labelPh || 'Label', onInput: function (v) {
+      // Typing an e-mail address as the text: send the link there too, unless it already goes somewhere else.
+      var address = (link.url || '').replace(/^mailto:/, '').trim();
+      if (EMAIL.test(v.trim()) && (!address || address === before || /example\.com$/.test(address))) {
+        link.url = 'mailto:' + v.trim();
+        url.value = link.url;
+      }
+      before = v.trim();
+    } });
+    label.setAttribute('aria-label', 'Text shown for link ' + (i + 1));
+    rows.append(h('div', { class: 'mini-row' }, label, url,
       h('button', { type: 'button', class: 'x', title: 'Remove this link', 'aria-label': 'Remove this link', text: '✕',
         onclick: function () { removeItem(list, i, 'Link'); } })));
   });

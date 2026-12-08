@@ -24,7 +24,7 @@ function guide() {
     h('h3', { text: 'More help' }),
     topic('What each tab is for', [
       [h('b', { text: 'About me' }), ': your name, the introduction, your links (e-mail, CV, GitHub…) and the text search engines show.'],
-      [h('b', { text: 'News, Papers, Experience, Education' }), ': lists. "+ Add" puts a new entry on top; ↑ ↓ move it; Remove deletes it (with Undo).'],
+      [h('b', { text: 'News, Papers, Experience, Education' }), ': lists. "+ Add" puts a new entry on top; ↑ ↓ move it; Remove deletes it (with Undo). Papers works for projects or any work you want to show; rename it with "Heading on your page" at the top of the tab.'],
       [h('b', { text: '+ New section' }), ': adds your own part, like Awards, Teaching or Talks, with its own tab. It can be a list of lines or paragraphs of text.'],
       [h('b', { text: 'Design' }), ': layout, menu, colors, dark mode, fonts, text size, page width, photo shape, which parts show, their order and the footer.'],
       [h('b', { text: 'Photo & CV' }), ': your picture and your CV (a PDF).'],
@@ -32,12 +32,13 @@ function guide() {
     ]),
     topic('Pictures, videos and your CV', [
       'Drag a file from your folder and drop it on a dashed box, or click the box to choose a file.',
-      'Pictures are resized for the web automatically. Paper pictures look best wide (16:9).',
-      'A video next to a paper becomes a short silent clip that plays by itself; the full video opens when clicked.',
+      'Pictures are resized for the web automatically. Pictures next to entries in Papers look best wide (16:9).',
+      'A video next to an entry becomes a short silent clip that plays by itself; the full video opens when clicked.',
       'Your CV must be a PDF. Dropping a new one replaces the old one.'
     ]),
     topic('Bold, italic and links', [
       'Select words and press Bold, Italic or Link above the box.',
+      'In the introduction and in text sections, Enter starts a new paragraph. Pasting several paragraphs keeps them apart.',
       'To change or remove a link, click on it and press Link.',
       'You can also type **bold**, *italic* or [the words](https://example.com).'
     ]),
@@ -49,9 +50,9 @@ function guide() {
       'Menu names can be shorter than the headings: Design → Parts of the page.'
     ]),
     topic('Undo and getting back', [
-      'After removing something, press Undo in the message at the bottom of the screen.',
+      'After removing something or changing the design, press Undo in the message at the bottom of the screen, or Ctrl+Z (⌘Z on a Mac).',
       '"Undo unpublished changes" in the top bar returns everything to what is on your website now.',
-      'Every save also keeps a backup copy on this computer.'
+      'To leave a part off your website without deleting it, press "Hide this part" at the top of its tab.'
     ]),
     topic('Publishing and your website', [
       'Publish sends your changes to GitHub, and GitHub Pages updates your website in about a minute.',

@@ -80,10 +80,15 @@ export function renderStatus() {
   var n = s.changes.length;
   var pending = $('#pending');
   // The long text, with a shorter one that narrow windows show instead (see editor.css).
-  fill(pending, n ? [h('span', { class: 'long', text: n + (n === 1 ? ' change is' : ' changes are') + ' not on your website yet' }),
-                     h('span', { class: 'short', text: n + ' unpublished' })]
+  // Counts kinds of files (page text, photo, ...), not single edits: say "changes", not a number.
+  fill(pending, s.never_published ? [h('span', { class: 'long', text: 'Not published yet: press Publish to put your website online' }),
+                                     h('span', { class: 'short', text: 'Not published yet' })]
+              : n ? [h('span', { class: 'long', text: 'You have changes that are not on your website yet' }),
+                     h('span', { class: 'short', text: 'Unpublished changes' })]
                   : [h('span', { class: 'long', text: 'Your website is up to date' }), h('span', { class: 'short', text: 'Up to date' })]);
   pending.classList.toggle('has', n > 0);
-  $('#discard-btn').hidden = n === 0;
-  if (s.site_url) $('#live-btn').href = s.site_url;
+  $('#discard-btn').hidden = n === 0 || !!s.never_published;   // nothing published yet to go back to
+  var live = $('#live-btn');
+  live.hidden = !s.site_url || !!s.never_published;
+  if (s.site_url) live.href = s.site_url;
 }

@@ -1,5 +1,5 @@
 // The Publish dialog (send the changes to GitHub) and "Undo unpublished changes".
-import { $, h, fill, toast, confirmBox } from './dom.js';
+import { $, h, fill, toast, confirmBox, forgetUndo } from './dom.js';
 import { api, postJSON, signInHint } from './api.js';
 import { site, state, replaceSite, hooks } from './store.js';
 import { flushSave, renderStatus, setSaveState } from './save.js';
@@ -12,6 +12,16 @@ export function problems() {
   if (untitled) out.push(untitled + ' paper' + (untitled > 1 ? 's have' : ' has') + ' no title and will not appear.');
   var undated = site.news.filter(function (n) { return (n.text || '').trim() && !(n.date || '').trim(); }).length;
   if (undated) out.push(undated + ' news item' + (undated > 1 ? 's have' : ' has') + ' no date.');
+  // Bits of the starter site that are easy to forget.
+  var left = [];
+  if (/placeholder-photo/.test(site.photo || '')) left.push('the grey placeholder photo (Photo & CV tab)');
+  if (/^(your name)?$/i.test((site.name || '').trim())) left.push('your name (About me)');
+  if (site.links.some(function (l) { return /example\.com|your-username/i.test(l.url || ''); })) left.push('example links (About me → Links)');
+  if (/Welcome to my new website/.test((site.bio || []).join(' '))) left.push('the starter introduction (About me)');
+  if (site.publications.some(function (p) { return /^An Example Paper/.test(p.title || ''); })) left.push('the example entry (Papers)');
+  if (site.experience.some(function (x) { return x.role === 'Your Job Title'; })) left.push('the example job (Experience)');
+  if (site.education.some(function (x) { return x.bold === 'Your Degree'; })) left.push('the example degree (Education)');
+  if (left.length) out.push('Still from the starter site: ' + left.join(', ') + '. You can publish anyway and change them later.');
   return out;
 }
 
@@ -35,7 +45,7 @@ export function openPublish() {
       fill(actions, h('button', { type: 'button', class: 'btn', text: 'Close', onclick: function () { d.close(); } }));
       return;
     }
-    var note = h('textarea', { rows: 2, placeholder: 'For example: added the CoRL paper' });
+    var note = h('textarea', { rows: 2, placeholder: 'For example: updated my contact details' });
     var warn = problems();
     fill(body,
       h('p', { text: 'These changes will go live on ' + (s.site_url || 'your website').replace(/^https?:\/\//, '').replace(/\/$/, '') + ':' }),
@@ -125,7 +135,7 @@ export function discardChanges() {
     'This puts the editor back to what is on your website now. Changes since your last Publish will be lost.',
     'Undo changes').then(function (yes) {
     if (!yes) return;
-    $('#toast').hidden = true;   // an old "Undo" must not act on the restored version
+    forgetUndo();   // an old "Undo" must not act on the restored version
     clearTimeout(state.timer);
     state.timer = null;
     postJSON('/api/discard').then(function (r) {

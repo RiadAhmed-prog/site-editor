@@ -351,6 +351,7 @@ NAV_SCRIPT = '''
     nav.addEventListener('focusout', function (e) { if (e.relatedTarget && !nav.contains(e.relatedTarget)) close(); });
   }
   links.forEach(function (a) { a.addEventListener('click', close); });
+  window.addEventListener('scroll', function () { if (nav.classList.contains('open')) close(); }, { passive: true });
   fit();
   window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
@@ -388,13 +389,26 @@ NAV_SCRIPT = '''
     window.siteShowPart = function (el) { var p = partOf(el); if (p) show(p, el); };
   } else {
     // Underline the menu item of the part being read (the last one once the page bottom is reached).
+    var chosen = null;   // a part picked in the menu stays marked until the visitor scrolls on their own
     var spy = function () {
+      if (chosen) return;
       var line = (nav.classList.contains('site-nav') ? nav.offsetHeight : 0) + window.innerHeight * 0.25;
       var current = parts[0];
-      if (window.innerHeight + window.scrollY >= root.scrollHeight - 2) current = parts[parts.length - 1];
+      var bottom = window.scrollY > 0 && window.innerHeight + window.scrollY >= root.scrollHeight - 2;
+      if (bottom) current = parts[parts.length - 1];
       else parts.forEach(function (p) { if (p.getBoundingClientRect().top <= line) current = p; });
       if (current) mark(current);
     };
+    links.forEach(function (a) {
+      a.addEventListener('click', function () {
+        var id = a.getAttribute('href').slice(1);
+        var part = id === 'top' ? home : document.getElementById(id);
+        if (part) { chosen = part; mark(part); }
+      });
+    });
+    ['wheel', 'touchstart', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, function () { chosen = null; }, { passive: true });
+    });
     window.addEventListener('scroll', spy, { passive: true });
     window.addEventListener('resize', spy);
     spy();

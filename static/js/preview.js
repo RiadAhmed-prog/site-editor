@@ -24,7 +24,7 @@ export function placeFrame(f) {
     f.style.left = Math.max(16, (s.w - pw * scale) / 2) + 'px';
     f.style.top = '16px';
   } else {
-    var vw = 1280;
+    var vw = Math.max(1024, Math.min(1280, s.w));
     var sc = s.w / vw;
     f.style.width = vw + 'px';
     f.style.height = (s.h / sc) + 'px';

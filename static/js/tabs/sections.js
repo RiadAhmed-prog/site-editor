@@ -29,6 +29,20 @@ export function pageOrder() {
   return out;
 }
 
+// True when a part has nothing that would show on the page (it is then left off, like build.py does).
+export function isEmptyPart(id) {
+  function filled(list, keys) {
+    return (list || []).some(function (x) { return keys.some(function (k) { return ((x && x[k]) || '').trim(); }); });
+  }
+  if (id === 'news') return !filled(site.news, ['text']);
+  if (id === 'publications') return !filled(site.publications, ['title']) && !(site.current_work || '').trim();
+  if (id === 'experience') return !filled(site.experience, ['role', 'place']);
+  if (id === 'education') return !filled(site.education, ['bold', 'rest']);
+  var sec = site.sections.filter(function (s) { return s.id === id; })[0];
+  if (!sec || !(sec.title || '').trim()) return true;
+  return sec.layout === 'text' ? !sec.paragraphs.some(function (p) { return (p || '').trim(); }) : !filled(sec.items, ['bold', 'rest']);
+}
+
 export function partName(id) {
   var sec = site.sections.filter(function (s) { return s.id === id; })[0];
   if (sec) return (sec.title || '').trim() || 'New section (no name yet)';
@@ -95,19 +109,19 @@ function removeSection(sec) {
 function rowsEditor(sec) {
   var list = h('div', { class: 'items' });
   sec.items.forEach(function (x, i) {
-    list.append(h('div', { class: 'item' },
-      h('div', { class: 'item-head' },
-        h('div', { class: 'item-title', text: x.bold || x.rest || 'New line' }),
-        itemTools(sec.items, i, 'Line')),
+    var cardTitle = h('div', { class: 'item-title', text: x.bold || x.rest || 'New line' });
+    function retitle() { cardTitle.textContent = (x.bold || '').trim() || (x.rest || '').trim() || 'New line'; }
+    list.append(h('div', { class: 'item', 'data-new': x === state.newItem ? '1' : null },
+      h('div', { class: 'item-head' }, cardTitle, itemTools(sec.items, i, 'Line')),
       h('div', { class: 'item-body' },
         h('div', { class: 'grid3' },
-          field('Bold part (optional)', textInput(x, 'bold', { placeholder: 'Best Paper Award' })),
-          field('Rest of the line', textInput(x, 'rest', { placeholder: 'Conference, place or details' })),
+          field('Bold part (optional)', textInput(x, 'bold', { placeholder: 'Best Teacher Award', onInput: retitle })),
+          field('Rest of the line', textInput(x, 'rest', { placeholder: 'School, place or details', onInput: retitle })),
           field('Date (optional)', textInput(x, 'when', { placeholder: '2026' }))),
         richField('More detail (optional)', x, 'details', null, { rows: 1 }))));
   });
   return [
-    addButton('Add a line', function () { sec.items.unshift(blankRow()); changed(true); }),
+    addButton('Add a line', function () { var x = blankRow(); sec.items.unshift(x); state.newItem = x; changed(true); }),
     list
   ];
 }
@@ -116,13 +130,18 @@ function textEditor(sec) {
   var paras = h('div', { class: 'items' });
   sec.paragraphs.forEach(function (_, i) {
     var holder = { v: sec.paragraphs[i] };
-    paras.append(h('div', { class: 'item' },
+    paras.append(h('div', { class: 'item', 'data-new': state.newItem === sec.id + '-p-' + i ? '1' : null },
       h('div', { class: 'item-head' }, h('span', { class: 'item-sub', text: 'Paragraph ' + (i + 1) }), itemTools(sec.paragraphs, i, 'Paragraph')),
-      h('div', { class: 'item-body' }, richInput(holder, 'v', { rows: 3, onInput: function (v) { sec.paragraphs[i] = v; } }))));
+      h('div', { class: 'item-body' }, richInput(holder, 'v', { rows: 3, onInput: function (v) { sec.paragraphs[i] = v; },
+        onParagraphs: function (more) {
+          sec.paragraphs.splice.apply(sec.paragraphs, [i + 1, 0].concat(more));
+          state.newItem = sec.id + '-p-' + (i + 1);
+          changed(true);
+        } }))));
   });
   return [
     paras,
-    addButton('Add a paragraph', function () { sec.paragraphs.push(''); changed(true); })
+    addButton('Add a paragraph', function () { sec.paragraphs.push(''); state.newItem = sec.id + '-p-' + (sec.paragraphs.length - 1); changed(true); })
   ];
 }
 

@@ -15,7 +15,7 @@ export function renderNews() {
         itemTools(site.news, i, 'News item')),
       h('div', { class: 'item-body grid2' },
         field('Date', date, null, date.id),
-        withClass(richField('What happened', item, 'text', null, { rows: 1, placeholder: 'e.g. Our paper was accepted to CoRL 2027.' }), 'news-text'))));
+        withClass(richField('What happened', item, 'text', null, { rows: 1, placeholder: 'e.g. Started a new job at …' }), 'news-text'))));
   });
   return h('div', {},
     h('h2', { text: 'News' }),

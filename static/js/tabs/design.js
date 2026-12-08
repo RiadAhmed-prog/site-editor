@@ -6,7 +6,7 @@ import { site } from '../store.js';
 import { changed } from '../save.js';
 import { field, textInput } from '../fields.js';
 import { richField } from '../rich.js';
-import { pageOrder, partName, movePart, BUILT_IN, tabId } from './sections.js';
+import { pageOrder, partName, movePart, BUILT_IN, tabId, isEmptyPart } from './sections.js';
 
 var DEFAULT_ACCENT = '#1667c4';
 
@@ -156,6 +156,7 @@ function luminance(hex) {
   }).reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
 }
 function tooLight(hex) { return hex && 1.05 / (luminance(hex) + 0.05) < 4.5; }
+function tooDark(hex) { return (luminance(hex) + 0.05) / (luminance('#131518') + 0.05) < 4.5; }
 
 function colorPicker() {
   var now = (get('accent', '') || '').toLowerCase();
@@ -192,10 +193,15 @@ function colorPicker() {
       s.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     customBox.classList.toggle('on', !known);
-    customLabel.textContent = known ? 'Any color…' : 'Your color ' + value;
-    note.hidden = !(tooLight(value) && get('mode', 'light') !== 'dark');
+    customLabel.textContent = known ? 'Any color…' : 'Your own color';
+    var mode = get('mode', 'light');
+    var light = tooLight(value) && mode !== 'dark', dark = mode !== 'light' && tooDark(value || DEFAULT_ACCENT);
+    note.hidden = !(light || dark);
+    note.textContent = light && dark ? 'Links use a darker shade of this color on light pages and a lighter one on dark pages, so they stay easy to read.'
+      : light ? 'This color is light, so on a white page links use a slightly darker shade of it to stay easy to read.'
+      : 'On the dark background links use a lighter shade of this color, so they stay easy to read.';
   }
-  var note = h('p', { class: 'help', text: 'This color is light, so on a white page links use a slightly darker shade of it to stay easy to read.' });
+  var note = h('p', { class: 'help' });
   mark(now);
   return [h('div', { class: 'swatches' }, swatches, append(customBox, custom, customLabel)), note];
 }
@@ -271,9 +277,11 @@ function partsEditor() {
           if (list.length) site.hidden = list; else delete site.hidden;
         });
       } });
-    return h('div', { class: 'part-row' + (show.checked ? '' : ' off') },
+    var empty = isEmptyPart(id);
+    return h('div', { class: 'part-row' + (show.checked ? '' : ' off') + (empty ? ' empty' : '') },
       h('span', { class: 'order-num', text: String(i + 1) }),
-      h('div', { class: 'part-names' }, name, menuBox),
+      h('div', { class: 'part-names' }, name, menuBox,
+        empty ? h('span', { class: 'part-empty', text: 'Empty: not shown until something is added' }) : null),
       h('label', { class: 'part-show', title: 'Show this part on the website' }, show, 'Show'),
       h('div', { class: 'move-tools' },
         h('button', { type: 'button', text: '↑', title: 'Move up', 'aria-label': 'Move "' + label + '" up', 'data-focus': 'up-' + id,
@@ -327,7 +335,7 @@ function renderDesign() {
       h('input', { type: 'checkbox', checked: !get('hide_paper_media', false), 'data-focus': 'paper-media', onchange: function (e) {
         set('hide_paper_media', !e.target.checked, e.target.checked ? 'Paper pictures are shown.' : 'Paper pictures are hidden.');
       } }),
-      'Show pictures and videos next to papers'),
+      'Show the pictures and videos next to entries in Papers'),
 
     h('h3', { text: 'Parts of the page' }),
     h('p', { class: 'help muted' }, 'Rename a heading, hide a part without deleting it, or move it up and down. ',

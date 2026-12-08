@@ -91,7 +91,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(440px, 600px) minmax(0, 1fr);
+  grid-template-columns: minmax(440px, min(700px, 45vw)) minmax(0, 1fr);
 }
 
 .editor-pane {
@@ -536,3 +536,16 @@ body.needs-setup .top-actions { visibility: hidden; }
   .preview-bar .muted { display: none; }
 }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- second review round ---------- */
+.mini-head span { font-size: 12px; color: var(--muted); font-weight: 600; }
+.part-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: -4px 0 18px; padding: 10px 12px;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.part-heading { flex: 1 1 260px; display: grid; gap: 4px; }
+.part-heading span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.part-heading input { padding: 6px 9px; }
+.part-row.empty .part-names input:first-child { color: var(--muted); }
+.part-empty { font-size: 12px; color: #8a5a00; }
+.editor-pane { scroll-padding-top: 120px; }
+.setup code, .setup .help { overflow-wrap: anywhere; }
+.setup code { white-space: nowrap; }
