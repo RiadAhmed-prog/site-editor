@@ -3,6 +3,8 @@ import json
 import os
 import re
 import shutil
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -53,6 +55,27 @@ def parse_repo(text):
         return {'url': t, 'owner': '', 'name': name, 'site_url': '', 'github': False}
     raise UserError('"%s" does not look like a GitHub username or repository address. '
                     'Examples: janedoe   or   https://github.com/janedoe/janedoe.github.io' % text.strip())
+
+
+def github_lookup(owner, name):
+    """Ask GitHub's website (not git) whether a repository exists. Never opens a sign-in window.
+
+    Returns 'public', 'private', 'missing', or None when GitHub could not be asked (offline). Without a
+    saved token, a private repository looks the same as a missing one, so 'missing' is only certain
+    for public repositories.
+    """
+    req = urllib.request.Request('https://api.github.com/repos/%s/%s' % (owner, name),
+                                 headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'site-editor'})
+    token = config.github_token()
+    if token:
+        req.add_header('Authorization', 'Bearer ' + token)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return 'private' if json.load(r).get('private') else 'public'
+    except urllib.error.HTTPError as e:
+        return 'missing' if e.code == 404 else None
+    except Exception:
+        return None
 
 
 def same_repo(a, b):
@@ -127,13 +150,23 @@ def connect(repo_text, folder='', author='', email='', token=None, replace=False
             raise UserError('The folder %s already exists and is not empty. Choose another folder under '
                             '"More options", or move that folder away first.' % target)
         else:
-            check = gitops.run_git(['ls-remote', '--', info['url']], timeout=60, net=True)
-            if check.returncode != 0:
-                extra = {'create_url': NEW_REPO_URL % info['name'], 'repo_name': info['name']} if info['github'] else {}
-                raise UserError(gitops.friendly_git_error(check.stderr + check.stdout),
-                                'git ls-remote %s\n%s' % (info['url'], check.stderr), **extra)
+            create = {'create_url': NEW_REPO_URL % info['name'], 'repo_name': info['name']} if info['github'] else {}
+            found = github_lookup(info['owner'], info['name']) if info['github'] else None
+            if found == 'missing' and config.github_token():
+                raise UserError('There is no repository "%s/%s" on GitHub yet.' % (info['owner'], info['name']), **create)
+            # A public repository downloads without signing in, so no sign-in window can get in the way.
+            public = found == 'public' and info['url'].startswith('https://')
+            if not public:
+                # Private, or not on GitHub, or GitHub could not be asked: git finds out, signing in if it must.
+                check = gitops.run_git(['ls-remote', '--', info['url']], timeout=240, net=True)
+                if check.returncode != 0:
+                    message = gitops.friendly_git_error(check.stderr + check.stdout)
+                    if found == 'missing':
+                        message = ('GitHub has no public repository "%s/%s". Check the name, or create it.'
+                                   % (info['owner'], info['name']))
+                    raise UserError(message, 'git ls-remote %s\n%s' % (info['url'], check.stderr), **create)
             target.parent.mkdir(parents=True, exist_ok=True)
-            clone = gitops.run_git(['clone', '-q', '--', info['url'], str(target)], timeout=900, net=True)
+            clone = gitops.run_git(['clone', '-q', '--', info['url'], str(target)], timeout=900, net=True, anonymous=public)
             if clone.returncode != 0:
                 raise UserError(gitops.friendly_git_error(clone.stderr + clone.stdout),
                                 'git clone %s\n%s' % (info['url'], clone.stderr))
@@ -179,11 +212,11 @@ def check_connection():
         url = gitops.remote_url()
         if not url:
             raise UserError('The website folder is not connected to GitHub yet. Use "Connect a different repository".')
-        r = gitops.run_git(['ls-remote', 'origin'], cwd=config.repo(), timeout=60, net=True)
+        r = gitops.run_git(['ls-remote', 'origin'], cwd=config.repo(), timeout=240, net=True)
         if r.returncode != 0:
             raise UserError(gitops.friendly_git_error(r.stderr + r.stdout), r.stderr)
         if gitops.has_commits():
-            r = gitops.run_git(['push', '--dry-run', 'origin', 'HEAD:' + config.BRANCH], cwd=config.repo(), timeout=60, net=True)
+            r = gitops.run_git(['push', '--dry-run', 'origin', 'HEAD:' + config.BRANCH], cwd=config.repo(), timeout=240, net=True)
             if r.returncode != 0 and 'rejected' not in (r.stderr + r.stdout).lower():
                 raise UserError(gitops.friendly_git_error(r.stderr + r.stdout), r.stderr)
             return {'ok': True, 'message': 'Connected. This computer is allowed to publish to the repository.'}

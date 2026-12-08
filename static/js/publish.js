@@ -1,6 +1,6 @@
 // The Publish dialog (send the changes to GitHub) and "Undo unpublished changes".
 import { $, h, fill, toast, confirmBox } from './dom.js';
-import { api, postJSON } from './api.js';
+import { api, postJSON, signInHint } from './api.js';
 import { site, state, replaceSite, hooks } from './store.js';
 import { flushSave, renderStatus, setSaveState } from './save.js';
 import { field } from './fields.js';
@@ -79,7 +79,8 @@ export function runPublish(note) {
   }
   var closeBtn = h('button', { type: 'button', class: 'btn', text: 'Close', onclick: function () { d.close(); } });
 
-  postJSON('/api/publish', { note: note }).then(function (r) {
+  var stopHint = signInHint(body);
+  postJSON('/api/publish', { note: note }).finally(stopHint).then(function (r) {
     setStep(1, 'done', '✓');
     if (!r.published) {
       setStep(2, 'done', '✓');

@@ -1,5 +1,6 @@
 // Talking to the editor program running on this computer.
 import { state } from './store.js';
+import { h } from './dom.js';
 
 var TOKEN = window.EDITOR_TOKEN;
 
@@ -20,6 +21,15 @@ export function api(path, opts) {
   }, function () {
     throw new Error('The editor program is not running. Start it again: the "Website Editor" icon, or the start-editor file in the editor folder.');
   });
+}
+
+// Shown under a spinner when talking to GitHub takes a while: usually a sign-in window is waiting.
+// Returns a function that cancels the hint, or removes it once the work is done.
+export function signInHint(el, delay) {
+  var note = h('p', { class: 'help', text: 'Still working. If a GitHub sign-in window opened, finish signing in there; ' +
+    'it may be hidden behind this browser window (look in the taskbar).' });
+  var timer = setTimeout(function () { el.append(note); }, delay || 8000);
+  return function () { clearTimeout(timer); note.remove(); };
 }
 
 export function postJSON(path, body) {

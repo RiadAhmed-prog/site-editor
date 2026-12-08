@@ -282,6 +282,40 @@ class ConnectAndPublishTests(unittest.TestCase):
         self.assertIn('not empty', str(taken.exception))
 
 
+class NeverHangTests(unittest.TestCase):
+    """Git can start helpers (a sign-in window, ssh) that outlive it. The editor must still answer."""
+
+    @unittest.skipUnless(os.name == 'posix', 'uses a POSIX shell to start a helper that outlives its parent')
+    def test_a_stuck_helper_cannot_freeze_the_editor(self):
+        import time
+        start = time.monotonic()
+        # The child is stopped at the timeout, but the helper it left behind still holds the output open.
+        with self.assertRaises(subprocess.TimeoutExpired):
+            gitops.run_program(['sh', '-c', 'sleep 60 & sleep 60'], timeout=1)
+        self.assertLess(time.monotonic() - start, 15)
+
+    def test_output_is_read_as_utf8(self):
+        r = gitops.run_program([sys.executable, '-c', 'import sys; sys.stdout.buffer.write("José ✓".encode("utf-8"))'])
+        self.assertEqual((r.returncode, r.stdout), (0, 'José ✓'))
+
+    def test_missing_github_repository_is_reported_without_asking_git(self):
+        calls = []
+        real_lookup, real_run = link.github_lookup, gitops.run_git
+        link.github_lookup = lambda owner, name: 'missing'
+        gitops.run_git = lambda *a, **k: calls.append(a) or real_run(*a, **k)
+        config.save_github_token('ghp_' + 'b' * 36)
+        try:
+            with self.assertRaises(UserError) as e:
+                link.connect('janedoe', folder=str(SANDBOX / 'never-made'))
+        finally:
+            link.github_lookup, gitops.run_git = real_lookup, real_run
+            config.save_github_token('')
+        self.assertIn('no repository "janedoe/janedoe.github.io"', str(e.exception))
+        self.assertEqual(e.exception.extra['create_url'], link.NEW_REPO_URL % 'janedoe.github.io')
+        self.assertEqual(calls, [])
+        self.assertFalse((SANDBOX / 'never-made').exists())
+
+
 class TokenTests(unittest.TestCase):
     def tearDown(self):
         config.save_github_token('')

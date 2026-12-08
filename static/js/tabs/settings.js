@@ -1,7 +1,7 @@
 // Settings: the GitHub connection, and the few choices that apply to the whole website.
 import { h } from '../dom.js';
 import { site, state, hooks } from '../store.js';
-import { postJSON } from '../api.js';
+import { postJSON, signInHint } from '../api.js';
 import { changed } from '../save.js';
 import { field, textInput } from '../fields.js';
 import { showSetup } from '../setup.js';
@@ -26,7 +26,7 @@ function connectionBox() {
   var check = h('button', { type: 'button', class: 'btn', text: 'Check the connection', onclick: function () {
     check.disabled = true;
     say('Asking GitHub…');
-    postJSON('/api/check-connection').then(function (r) { say(r.message, 'ok'); }, function (err) { say(err.message, 'bad'); })
+    postJSON('/api/check-connection').finally(signInHint(result)).then(function (r) { say(r.message, 'ok'); }, function (err) { say(err.message, 'bad'); })
       .then(function () { check.disabled = false; });
   } });
 

@@ -2,7 +2,9 @@
 import os
 import re
 import secrets
+import signal
 import subprocess
+import tempfile
 import time
 import urllib.request
 
@@ -15,23 +17,73 @@ TOKEN_HELPER = ('!f() { test "$1" = get && echo username=x-access-token && '
                 'echo "password=$SITE_EDITOR_GIT_TOKEN"; }; f')
 
 
-def run_git(args, cwd=None, timeout=60, net=False):
-    """Run git and return the finished process. `net` adds the saved GitHub token."""
+def kill_tree(proc):
+    """Stop a program and everything it started (git starts sign-in helpers and ssh)."""
+    try:
+        if os.name == 'nt':
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True, timeout=30)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+    except Exception:
+        pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+
+
+def run_program(cmd, cwd=None, env=None, timeout=60):
+    """Run a program and return a CompletedProcess, or raise subprocess.TimeoutExpired.
+
+    Output goes to temporary files, not pipes. With pipes, a helper that git started (on Windows the
+    GitHub sign-in window of Git Credential Manager) keeps the pipe open after git itself has been
+    stopped, and reading the output then waits forever: the editor hung on "Connecting…".
+    """
+    extra = {} if os.name == 'nt' else {'start_new_session': True}
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, **extra)
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(proc)
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+            raise
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(cmd, proc.returncode, out.read().decode('utf-8', 'replace'),
+                                           err.read().decode('utf-8', 'replace'))
+
+
+def run_git(args, cwd=None, timeout=60, net=False, anonymous=False):
+    """Run git and return the finished process.
+
+    `net`: the command talks to GitHub, so the saved access token is used if there is one.
+    `anonymous`: use no sign-in at all (enough to download a public repository, and it never
+    opens a sign-in window).
+    """
     env = dict(os.environ, GIT_TERMINAL_PROMPT='0', LC_ALL='C', GIT_ALLOW_PROTOCOL='https:http:ssh:git:file')
+    # ssh must never stop to ask a question nobody can see (an unknown host key, a passphrase).
+    env.setdefault('GIT_SSH_COMMAND', 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new')
     cmd = ['git']
-    token = config.github_token() if net else ''
-    if token:
+    token = config.github_token() if net and not anonymous else ''
+    if anonymous:
+        cmd += ['-c', 'credential.helper=', '-c', 'credential.interactive=false']
+    elif token:
         env['SITE_EDITOR_GIT_TOKEN'] = token
         cmd += ['-c', 'credential.helper=', '-c', 'credential.helper=' + TOKEN_HELPER]
     try:
-        return subprocess.run(cmd + list(args), cwd=str(cwd) if cwd else None, capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', timeout=timeout, env=env)
+        return run_program(cmd + list(args), cwd=str(cwd) if cwd else None, env=env, timeout=timeout)
     except FileNotFoundError:
         raise UserError('Git is not installed on this computer. Install it from https://git-scm.com and start '
                         'the editor again.')
     except subprocess.TimeoutExpired:
-        raise UserError('GitHub took too long to answer. Check the internet connection and try again.',
-                        'git %s (timed out)' % ' '.join(args))
+        raise UserError('GitHub did not answer in time. If a GitHub sign-in window opened, it may be hidden '
+                        'behind your browser: finish signing in there and try again. Or paste a GitHub access '
+                        'token (Settings tab, or "More options" when connecting) so no sign-in window is needed.',
+                        'git %s (stopped after %d seconds)' % (' '.join(args), timeout))
 
 
 def git(*args, timeout=60, check=True, net=False):
@@ -201,7 +253,7 @@ def publish(note):
             git('commit', '-q', '-m', message)
 
         # A repository that was just created on GitHub has no branch yet; the first push makes it.
-        if git('ls-remote', '--heads', 'origin', branch, timeout=90, net=True):
+        if git('ls-remote', '--heads', 'origin', branch, timeout=240, net=True):
             git('fetch', '-q', 'origin', branch, timeout=90, net=True)
             behind = int(git('rev-list', '--count', 'HEAD..' + upstream()) or 0) if has_commits() else 0
             if behind:

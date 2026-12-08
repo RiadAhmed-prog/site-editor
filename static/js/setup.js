@@ -1,6 +1,6 @@
 // First run: connect the editor to your GitHub Pages repository.
 import { $, h, fill, confirmBox } from './dom.js';
-import { postJSON } from './api.js';
+import { postJSON, signInHint } from './api.js';
 
 // What the server will make of the typed text; only used for the hint under the box.
 function guess(text) {
@@ -60,9 +60,10 @@ export function showSetup(info, opts) {
     fill(message, h('span', { class: 'spinner' }), ' Connecting and downloading your repository…');
     message.className = 'setup-message';
     message.hidden = false;
+    var stopHint = signInHint(message);
     postJSON('/api/link', {
       repo: repo.value, author: author.value, folder: folder.value, email: email.value, token: token.value, replace: !!replace
-    }).then(function (r) {
+    }).finally(stopHint).then(function (r) {
       go.disabled = false;
       if (r.needs_confirm) {
         message.hidden = true;
