@@ -8,6 +8,7 @@ import { renderPanel } from './panel.js';
 import { openPublish, discardChanges } from './publish.js';
 import { showSetup, hideSetup } from './setup.js';
 import { guardWindowDrops } from './dropzone.js';
+import { wireHelp, helpOnFirstVisit } from './help.js';
 
 function ready() { return !!(state.setup && state.setup.linked); }
 
@@ -29,6 +30,7 @@ function boot() {
       setSaveState('saved');
       renderPanel();
       refreshPreview();
+      helpOnFirstVisit();
     });
   }).catch(function (err) { setSaveState('error', err.message); });
 }
@@ -52,6 +54,7 @@ function start() {
     if (state.timer || state.saving) { save(); e.preventDefault(); e.returnValue = ''; }
   });
   guardWindowDrops();
+  wireHelp();
 
   setInterval(function () { fetch('/api/ping').catch(function () {}); }, 60000);  // keeps the editor program running
 

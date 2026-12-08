@@ -461,3 +461,56 @@ body.needs-setup .top-actions { visibility: hidden; }
 .order-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .order-row .item-title { flex: 1; }
 .order-num { color: var(--muted); font-size: 13px; width: 16px; text-align: right; }
+
+/* ---------- Design tab ---------- */
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.look { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; text-align: left;
+  padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.look:hover { border-color: var(--blue); }
+.look span:last-child { grid-column: 2; color: var(--muted); font-size: 13px; line-height: 1.3; }
+.look-dot { grid-row: span 2; width: 22px; height: 22px; border-radius: 50%; }
+
+.layout-cards, .font-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.layout-card, .font-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 10px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.layout-card:hover, .font-card:hover { border-color: var(--blue); }
+.layout-card.on, .font-card.on { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.layout-card span, .font-card > span:last-child { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.layout-pic svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 4px; }
+.font-sample { font-size: 30px; line-height: 1.1; }
+
+.seg-choice { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; background: var(--card); }
+.seg-choice button { border: 0; border-right: 1px solid var(--line); background: none; padding: 6px 14px; cursor: pointer; }
+.seg-choice button:last-child { border-right: 0; }
+.seg-choice button:hover { background: var(--blue-soft); }
+.seg-choice button.on { background: var(--blue); color: #fff; }
+
+.swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 14px; }
+.swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; padding: 0; }
+.swatch.on { box-shadow: 0 0 0 2px var(--text); }
+.swatch-custom { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; margin-left: 4px; }
+.swatch-custom input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: none; cursor: pointer; }
+
+.parts { display: grid; gap: 6px; }
+.part-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
+  padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.part-row.off .part-names input:first-child { color: var(--muted); text-decoration: line-through; }
+.part-row.fixed { background: none; border-style: dashed; grid-template-columns: 18px minmax(0, 1fr); }
+.part-names { display: grid; gap: 4px; }
+.part-names input { padding: 5px 8px; }
+.part-names .menu-label { font-size: 13px; padding: 3px 8px; }
+.part-fixed { color: var(--muted); font-size: 14px; }
+.part-show { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; cursor: pointer; }
+
+/* ---------- Help ---------- */
+.help-dialog { width: min(680px, calc(100vw - 32px)); }
+.help-body { max-height: min(64vh, 620px); overflow: auto; padding-right: 4px; }
+.help-lead { font-size: 16px; margin-top: 0; }
+.help-steps { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 12px; }
+.help-step { display: grid; grid-template-columns: 30px 1fr; gap: 10px; }
+.help-step p { margin: 2px 0 0; color: var(--muted); }
+.help-num { width: 28px; height: 28px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font-weight: 600; }
+.help-topic { border-top: 1px solid var(--line); padding: 8px 0; }
+.help-topic summary { cursor: pointer; font-weight: 600; }
+.help-topic ul { margin: 8px 0 4px; padding-left: 20px; color: var(--text); }
+.help-topic li { margin: 4px 0; }

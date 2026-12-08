@@ -123,6 +123,86 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn('<style>', unsafe)
 
 
+class DesignTests(unittest.TestCase):
+    site = BuildTests.site
+
+    def test_default_look_adds_nothing(self):
+        plain_page = build.build(self.site(), 'x')
+        self.assertEqual(build.build(self.site(theme={'layout': 'nonsense', 'font': 7, 'mode': None}), 'x'), plain_page)
+        self.assertNotIn('<style>', plain_page)
+        self.assertNotIn('<nav', plain_page)
+        self.assertNotIn('<script>', plain_page)
+
+    def test_menu_layout(self):
+        page = build.build(self.site(theme={'layout': 'menu'}, hidden=['experience'],
+                                     menu_labels={'publications': 'Papers', 'intro': 'Me'}), 'x')
+        self.assertIn('<header class="site-nav">', page)
+        self.assertIn('class="nav-toggle"', page)
+        nav = page[page.index('<ul class="nav-links"'):page.index('</ul>', page.index('<ul class="nav-links"'))]
+        self.assertIn('<a href="#top">Me</a>', nav)
+        self.assertIn('<a href="#publications">Papers</a>', nav)
+        self.assertNotIn('experience', nav)                 # hidden: not in the menu ...
+        self.assertNotIn('id="experience"', page)           # ... and not on the page
+        self.assertIn('IntersectionObserver', page)
+        self.assertIn("document.documentElement.classList.add('js')", page)
+
+    def test_pages_layout_shows_one_part_at_a_time(self):
+        page = build.build(self.site(theme={'layout': 'pages'}), 'x')
+        self.assertIn('var pages = true;', page)
+        self.assertIn('<a href="#top">Home</a>', page)
+        self.assertIn('window.siteShowPart', page)
+
+    def test_sidebar_layout(self):
+        page = build.build(self.site(theme={'layout': 'sidebar', 'photo_side': 'left'}, photo='assets/me.jpg'), 'x')
+        self.assertIn('<main class="page with-sidebar">', page)
+        self.assertIn('<aside class="sidebar">', page)
+        self.assertIn('<section id="about" class="about">', page)
+        self.assertIn('<a href="#about">About</a>', page)
+        self.assertNotIn('<header class="intro">', page)
+        self.assertNotIn('.portrait { order: -1; }', page)   # "photo on the left" means nothing here
+        no_bio = build.build(self.site(theme={'layout': 'sidebar'}, bio=[], looking=''), 'x')
+        self.assertNotIn('#about', no_bio)
+
+    def test_look_options(self):
+        page = build.build(self.site(theme={'mode': 'dark', 'font': 'elegant', 'size': 'large', 'width': 'wide',
+                                            'photo_shape': 'circle', 'hide_paper_media': True, 'hide_updated': True},
+                                     footer='(c) **Jane**', page_title='Jane Doe | Robotics'), 'x')
+        self.assertIn('color-scheme: dark', page)
+        self.assertIn('Playfair+Display', page)
+        self.assertIn('border-radius: 50%', page)
+        self.assertIn('.page { max-width: 1180px; }', page)
+        self.assertIn('.pub-media { display: none; }', page)
+        self.assertIn('<footer class="footer">(c) <strong>Jane</strong></footer>', page)
+        self.assertIn('<title>Jane Doe | Robotics</title>', page)
+        self.assertNotIn('Last updated', page)
+        nothing = build.build(self.site(theme={'hide_updated': True}), 'x')
+        self.assertNotIn('<footer', nothing)
+
+    def test_dark_links_stay_readable(self):
+        from site_editor import themes
+        for accent in ('#111111', '#1667c4', '#9f1239', '#ffff00'):
+            t = themes.theme_of({'theme': {'accent': accent, 'mode': 'dark'}})
+            self.assertGreaterEqual(themes.contrast(themes.palette(t, True)['--link'], themes.DARK['--bg']), 4.5, accent)
+            light = themes.theme_of({'theme': {'accent': accent}})
+            self.assertGreaterEqual(themes.contrast(themes.palette(light, False)['--link'], themes.LIGHT['--bg']), 4.5, accent)
+
+    def test_menu_text_is_escaped(self):
+        page = build.build(self.site(theme={'layout': 'menu'}, menu_labels={'news': '<img src=x onerror=alert(1)>'}), 'x')
+        self.assertNotIn('<img src=x', page)
+        self.assertIn('&lt;img src=x onerror=alert(1)&gt;', page)
+
+    def test_clean_design_settings(self):
+        site = content.clean_site({'publications': [], 'theme': {'layout': 'menu', 'font': 'classic', 'accent': '#ABC',
+                                                                   'mode': 'bogus', 'hide_updated': 'yes', 'extra': 1},
+                                   'hidden': ['news', 'news', 'nope', 5], 'menu_labels': {'news': ' Updates ', 'zzz': 'x', 'intro': ''},
+                                   'page_title': '  ', 'footer': ' hi '})
+        self.assertEqual(site['theme'], {'layout': 'menu', 'accent': '#abc'})
+        self.assertEqual(site['hidden'], ['news'])
+        self.assertEqual(site['menu_labels'], {'news': 'Updates'})
+        self.assertNotIn('page_title', site)
+        self.assertEqual(site['footer'], 'hi')
+
+
 class ContentTests(unittest.TestCase):
     def test_cv_file_name(self):
         self.assertEqual(content.cv_file({}), 'cv.pdf')

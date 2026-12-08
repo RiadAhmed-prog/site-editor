@@ -17,6 +17,7 @@
   </div>
   <div class="top-actions">
     <span class="pending" id="pending"></span>
+    <button type="button" class="btn quiet" id="help-btn" title="How to use the editor">? Help</button>
     <button type="button" class="btn quiet" id="discard-btn" hidden>Undo unpublished changes</button>
     <a class="btn" id="live-btn" target="_blank" rel="noopener" href="#">Open my website</a>
     <button type="button" class="btn primary" id="publish-btn">Publish</button>
@@ -56,6 +57,12 @@
     <button type="button" class="btn" id="confirm-no">Cancel</button>
     <button type="button" class="btn danger" id="confirm-yes"></button>
   </div>
+</dialog>
+
+<dialog class="modal help-dialog" id="help-dialog" aria-labelledby="help-title">
+  <h2 id="help-title">How to use the editor</h2>
+  <div id="help-body" class="help-body"></div>
+  <div class="modal-actions"><button type="button" class="btn primary" id="help-close">Start editing</button></div>
 </dialog>
 
 <div class="setup" id="setup" hidden></div>

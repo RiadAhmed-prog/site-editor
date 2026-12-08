@@ -10,11 +10,13 @@ import json
 import re
 from datetime import datetime
 
+from . import themes
+
 LINK_RE = re.compile(r'\[([^\]]+)\]\(([^)\s]+)\)')
 BOLD_RE = re.compile(r'\*\*(.+?)\*\*')
 ITALIC_RE = re.compile(r'(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])')
 SUB_RE = re.compile(r'_\{([^}]*)\}')
-COLOR_RE = re.compile(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$')
+COLOR_RE = themes.COLOR_RE
 
 # Section headings; a site can rename them under "headings" in site.json.
 HEADINGS = {
@@ -182,8 +184,9 @@ def render_custom(sec):
     return '  <section id="s-%s" class="custom">\n    <h2>%s</h2>\n%s\n  </section>' % (attr(sec['id']), fmt(title), body)
 
 
-def render_sections(site):
-    """One block per part of the page, in the chosen order. A part with nothing in it is left out."""
+def section_blocks(site):
+    """(id, html) for each part of the page, in the chosen order. A part with nothing in it is left
+    out, and so is a part the person chose to hide."""
     blocks = {}
 
     news = '\n'.join('      <li><span class="date">%s</span><span>%s</span></li>' % (fmt(n.get('date')), fmt(n.get('text')))
@@ -219,36 +222,137 @@ def render_sections(site):
             if block:
                 blocks[sec['id']] = block
 
-    return ''.join(blocks[sid] + '\n\n' for sid in section_order(site) if sid in blocks)
+    hidden = set(site.get('hidden') or [])
+    return [(sid, blocks[sid]) for sid in section_order(site) if sid in blocks and sid not in hidden]
+
+
+def render_sections(site):
+    return ''.join(block + '\n\n' for _, block in section_blocks(site))
+
+
+def part_name(site, sid):
+    """Plain-text name of a part of the page, for menus."""
+    labels = site.get('menu_labels') if isinstance(site.get('menu_labels'), dict) else {}
+    label = labels.get(sid)
+    if isinstance(label, str) and label.strip():
+        return plain(label.strip())
+    if sid in HEADINGS:
+        custom = (site.get('headings') or {}).get(sid)
+        return plain(custom.strip() if isinstance(custom, str) and custom.strip() else HEADINGS[sid])
+    for sec in site.get('sections') or []:
+        if isinstance(sec, dict) and sec.get('id') == sid:
+            return plain((sec.get('title') or '').strip())
+    return sid
+
+
+def anchor(sid):
+    return sid if sid in HEADINGS else 's-' + sid
+
+
+def menu_items(site, t, parts, has_about=True):
+    home = part_name(site, 'intro') if (site.get('menu_labels') or {}).get('intro') else (
+        'Home' if t['layout'] == 'pages' else 'About')
+    items = [('#top' if t['layout'] != 'sidebar' else '#about', home)] if has_about else []
+    return items + [('#' + anchor(sid), part_name(site, sid)) for sid, _ in parts]
+
+
+def render_menu_list(items, cls, indent):
+    lis = ''.join('\n%s  <li><a href="%s">%s</a></li>' % (indent, attr(href), attr(label)) for href, label in items)
+    return '%s<ul class="%s"%s>%s\n%s</ul>' % (indent, cls, ' id="nav-links"' if cls == 'nav-links' else '', lis, indent)
+
+
+def render_footer(site, t):
+    parts = []
+    if (site.get('footer') or '').strip():
+        parts.append(fmt(site['footer']))
+    if not t['hide_updated']:
+        parts.append('Last updated %s.' % attr(site.get('updated', '')))
+    return '  <footer class="footer">%s</footer>' % ' '.join(parts) if parts else ''
 
 
 def build(site, build_id=None):
     build_id = build_id or datetime.now().strftime('%Y%m%dT%H%M%S')
     e = attr
+    t = themes.theme_of(site)
     name = site.get('name', '')
     desc = site.get('description', '')
     url = (site.get('site_url') or '').rstrip('/') + '/'
     photo = (site.get('photo') or '').strip()
+    title = (site.get('page_title') or '').strip() or name
 
     bio = '\n'.join('      <p>\n        %s\n      </p>' % fmt(p) for p in site.get('bio', []) if p.strip())
     looking = (site.get('looking') or '').strip()
     looking_html = ('\n      <p class="looking">\n        %s\n      </p>' % fmt(looking)) if looking else ''
+    links = render_links(site.get('links', []), '        ')
+    parts = section_blocks(site)
+    sections = ''.join(block + '\n\n' for _, block in parts)
+    footer = render_footer(site, t)
 
     og_image = '\n  <meta property="og:image" content="%s">' % e(url + photo) if photo else ''
     portrait = ('\n    <img class="portrait" src="%s" width="480" height="480"\n         alt="%s">'
                 % (e(photo), e(site.get('photo_alt', name)))) if photo else ''
-    accent = ((site.get('theme') or {}).get('accent') or '').strip()
-    theme = '\n  <style>:root { --link: %s; }</style>' % accent if COLOR_RE.match(accent) else ''
+    style = themes.css(t)
+    style = '\n  <style>\n%s\n  </style>' % style if style else ''
+    js = themes.script(t)
+    js_flag = '\n  <script>document.documentElement.classList.add(\'js\')</script>' if js else ''
+    js_body = '\n<script>\n%s\n</script>\n' % js if js else ''
+
+    if t['layout'] == 'sidebar':
+        about = ''
+        if bio or looking_html:
+            about = '\n    <section id="about" class="about">\n%s%s\n    </section>\n' % (
+                bio.replace('\n      ', '\n    ').replace('      <p>', '    <p>', 1), looking_html.replace('\n      ', '\n    '))
+        sidebar_photo = ('\n    <img class="portrait" src="%s" width="480" height="480"\n         alt="%s">'
+                         % (e(photo), e(site.get('photo_alt', name)))) if photo else ''
+        body = f'''<main class="page with-sidebar">
+  <aside class="sidebar">{sidebar_photo}
+    <h1>{e(name)}</h1>
+    <p class="links">
+      {links}
+    </p>
+    <nav class="side-nav" aria-label="Parts of this page">
+{render_menu_list(menu_items(site, t, parts, bool(about)), 'side-list', '      ')}
+    </nav>
+  </aside>
+  <div class="content">{about}
+{''.join('  ' + block.replace(chr(10), chr(10) + '  ') + chr(10) + chr(10) for _, block in parts)}{('  ' + footer + chr(10)) if footer else ''}  </div>
+</main>'''
+    else:
+        nav = ''
+        if t['layout'] in ('menu', 'pages'):
+            nav = f'''<header class="site-nav">
+  <div class="site-nav-inner">
+    <a class="site-name" href="#top">{e(name)}</a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <nav aria-label="Parts of this page">
+{render_menu_list(menu_items(site, t, parts), 'nav-links', '      ')}
+    </nav>
+  </div>
+</header>
+'''
+        body = f'''{nav}<main class="page">
+
+  <header class="intro">
+    <div class="intro-text">
+      <h1>{e(name)}</h1>
+{bio}{looking_html}
+      <p class="links">
+        {links}
+      </p>
+    </div>{portrait}
+  </header>
+
+{sections}{(footer + chr(10)) if footer else ''}</main>'''
 
     return f'''<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{e(name)}</title>
+  <title>{e(title)}</title>
   <meta name="description" content="{e(desc)}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{e(name)}">
+  <meta property="og:title" content="{e(title)}">
   <meta property="og:description" content="{e(desc)}">
   <meta property="og:url" content="{e(url)}">{og_image}
   <meta name="twitter:card" content="summary">
@@ -256,25 +360,12 @@ def build(site, build_id=None):
   <link rel="apple-touch-icon" href="assets/icon-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">{theme}
+  <link href="{themes.fonts_url(t)}" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">{style}{js_flag}
   <script src="script.js" defer></script>
 </head>
 <body>
-<main class="page">
-
-  <header class="intro">
-    <div class="intro-text">
-      <h1>{e(name)}</h1>
-{bio}{looking_html}
-      <p class="links">
-        {render_links(site.get('links', []), '        ')}
-      </p>
-    </div>{portrait}
-  </header>
-
-{render_sections(site)}  <footer class="footer">Last updated {e(site.get('updated', ''))}.</footer>
-</main>
+{body}
 
 <dialog class="player" id="player" aria-labelledby="player-title">
   <div class="player-bar">
@@ -283,7 +374,7 @@ def build(site, build_id=None):
   </div>
   <video controls playsinline preload="none"></video>
 </dialog>
-
+{js_body}
 </body>
 </html>
 <!-- build {build_id} -->

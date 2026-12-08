@@ -55,8 +55,13 @@ export function refreshPreview(anchor) {
           toast('Links open on the real website. This is only a preview.');
         }
       }, true);
-      var target = anchor ? doc.querySelector(anchor) : null;
-      if (target) target.scrollIntoView();
+      var target = anchor ? find(doc, anchor) : null;
+      if (f.contentWindow.siteShowPart) {
+        // "Separate pages" layout: show the part that belongs to the open tab.
+        var part = target || find(doc, previewAnchor || '.intro');
+        if (part) f.contentWindow.siteShowPart(part);
+        if (!target) f.contentWindow.scrollTo(0, y);
+      } else if (target) target.scrollIntoView();
       else f.contentWindow.scrollTo(0, y);
     } catch (e) { /* ignore */ }
     f.classList.remove('loading');
@@ -66,11 +71,18 @@ export function refreshPreview(anchor) {
   $('#stage').appendChild(f);
 }
 
+// The spot for a tab. The introduction is inside the sidebar in the "Sidebar" layout.
+function find(doc, anchor) {
+  return doc.querySelector(anchor) || (anchor === '.intro' ? doc.querySelector('.sidebar') : null);
+}
+
 export function scrollPreviewTo(anchor) {
   previewAnchor = anchor;
   try {
-    var target = frame && frame.contentDocument.querySelector(anchor);
-    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var target = frame && find(frame.contentDocument, anchor);
+    if (!target) return;
+    if (frame.contentWindow.siteShowPart) frame.contentWindow.siteShowPart(target);
+    else target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (e) { /* ignore */ }
 }
 

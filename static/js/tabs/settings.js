@@ -1,19 +1,10 @@
-// Settings: the GitHub connection, and the few choices that apply to the whole website.
+// Settings: the GitHub connection, the website address, and privacy.
 import { h } from '../dom.js';
 import { site, state, hooks } from '../store.js';
 import { postJSON, signInHint } from '../api.js';
 import { changed } from '../save.js';
 import { field, textInput } from '../fields.js';
 import { showSetup } from '../setup.js';
-import { orderEditor } from './sections.js';
-
-var HEADINGS = [
-  ['news', 'News'],
-  ['publications', 'Selected publications'],
-  ['experience', 'Experience'],
-  ['education', 'Education and honors']
-];
-var DEFAULT_ACCENT = '#1667c4';
 
 function fact(label, value) {
   return h('div', { class: 'fact' }, h('span', { class: 'fact-label', text: label }), value);
@@ -66,12 +57,6 @@ function connectionBox() {
 }
 
 function renderSettings() {
-  site.headings = site.headings || {};
-  var accent = (site.theme && site.theme.accent) || DEFAULT_ACCENT;
-  var color = h('input', { type: 'color', value: accent, 'aria-label': 'Link color', oninput: function () {
-    site.theme = { accent: color.value };
-    changed();
-  } });
   var phones = h('input', { type: 'checkbox', checked: !!(site.settings && site.settings.allow_phone_numbers), onchange: function () {
     if (phones.checked) site.settings = { allow_phone_numbers: true }; else delete site.settings;
     changed();
@@ -79,27 +64,12 @@ function renderSettings() {
 
   return h('div', {},
     h('h2', { text: 'Settings' }),
-    h('p', { class: 'intro-note', text: 'Where your website is published, and choices that apply to the whole site.' }),
+    h('p', { class: 'intro-note', text: 'Where your website is published. To change how it looks, use the Design tab.' }),
     h('h3', { text: 'GitHub connection' }),
     connectionBox(),
     h('h3', { text: 'Website address' }),
     field(null, textInput(site, 'site_url', { placeholder: 'https://your-username.github.io/' }),
       'Where your site is online. "Open my website" goes here, and Publish checks this address to see when the new version is live.'),
-    h('h3', { text: 'Section headings' }),
-    h('p', { class: 'help muted', text: 'Rename a part of the page, for example "Selected publications" to "Projects". A part with nothing in it is left off the page.' }),
-    h('div', { class: 'grid-half' }, HEADINGS.map(function (row) {
-      return field(row[1], textInput(site.headings, row[0], { placeholder: row[1] }));
-    })),
-    h('h3', { text: 'Order of the parts on the page' }),
-    h('p', { class: 'help muted', text: 'Your introduction always comes first. To add a new part, like Awards or Teaching, press "+ New section" in the row of tabs.' }),
-    orderEditor(),
-    h('h3', { text: 'Link color' }),
-    h('div', { class: 'inline' },
-      color,
-      h('button', { type: 'button', class: 'btn small', text: 'Back to the standard blue', onclick: function () {
-        delete site.theme;
-        changed(true);
-      } })),
     h('h3', { text: 'Privacy' }),
     h('label', { class: 'check' }, phones, 'Allow phone numbers on the website'),
     h('p', { class: 'help muted', text: 'While this is off, the editor refuses to save anything that looks like a phone number. Public pages get scanned for them.' }));

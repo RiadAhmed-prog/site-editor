@@ -6,7 +6,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from . import build, config
+from . import build, config, themes
 from .config import UserError
 
 PHONE_RE = re.compile(r'\+?\(?\d[\d\s().\-]{7,}\d')
@@ -118,12 +118,29 @@ def clean_site(site):
         site['headings'] = headings
     else:
         site.pop('headings', None)
-    theme = site.get('theme')
-    accent = (theme.get('accent') or '').strip() if isinstance(theme, dict) else ''
-    if build.COLOR_RE.match(accent):
-        site['theme'] = {'accent': accent}
+    theme = themes.clean_theme(site.get('theme'))
+    if theme:
+        site['theme'] = theme
     else:
         site.pop('theme', None)
+    parts = set(build.section_order(site))
+    hidden = [sid for sid in site.get('hidden') or [] if isinstance(sid, str) and sid in parts]
+    if hidden:
+        site['hidden'] = list(dict.fromkeys(hidden))
+    else:
+        site.pop('hidden', None)
+    labels = site.get('menu_labels') if isinstance(site.get('menu_labels'), dict) else {}
+    labels = {k: v.strip() for k, v in labels.items() if (k in parts or k == 'intro') and isinstance(v, str) and v.strip()}
+    if labels:
+        site['menu_labels'] = labels
+    else:
+        site.pop('menu_labels', None)
+    for key in ('page_title', 'footer'):
+        value = site.get(key)
+        if isinstance(value, str) and value.strip():
+            site[key] = value.strip()
+        else:
+            site.pop(key, None)
     if phone_numbers_allowed(site):
         site['settings'] = {'allow_phone_numbers': True}
     else:
