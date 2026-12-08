@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Website editor</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/editor.css">
+  <script>window.EDITOR_TOKEN = "__TOKEN__";</script>
+  <script type="module" src="/static/js/main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <strong>Website editor</strong>
+    <span class="save-state" id="save-state" aria-live="polite">Loading…</span>
+  </div>
+  <div class="top-actions">
+    <span class="pending" id="pending"></span>
+    <button type="button" class="btn quiet" id="discard-btn" hidden>Undo unpublished changes</button>
+    <a class="btn" id="live-btn" target="_blank" rel="noopener" href="#">Open my website</a>
+    <button type="button" class="btn primary" id="publish-btn">Publish</button>
+  </div>
+</header>
+
+<div class="error-banner" id="error-banner" role="alert" hidden></div>
+
+<div class="layout">
+  <section class="editor-pane" id="editor-pane">
+    <nav class="tabs" role="tablist" aria-label="Parts of the website"></nav>
+    <div class="panel" id="panel" role="tabpanel"></div>
+  </section>
+
+  <section class="preview-pane" aria-label="Preview">
+    <div class="preview-bar">
+      <span>Preview <span class="muted">(updates as you type)</span></span>
+      <div class="seg" role="group" aria-label="Preview size">
+        <button type="button" data-mode="desktop" class="on">Computer</button>
+        <button type="button" data-mode="phone">Phone</button>
+      </div>
+    </div>
+    <div class="preview-stage" id="stage"></div>
+  </section>
+</div>
+
+<dialog class="modal" id="publish-dialog" aria-labelledby="publish-title">
+  <h2 id="publish-title">Publish your changes</h2>
+  <div id="publish-body"></div>
+  <div class="modal-actions" id="publish-actions"></div>
+</dialog>
+
+<dialog class="modal" id="confirm-dialog" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <p id="confirm-text"></p>
+  <div class="modal-actions">
+    <button type="button" class="btn" id="confirm-no">Cancel</button>
+    <button type="button" class="btn danger" id="confirm-yes"></button>
+  </div>
+</dialog>
+
+<div class="setup" id="setup" hidden></div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+</body>
+</html>

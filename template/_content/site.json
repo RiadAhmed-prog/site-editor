@@ -1,0 +1,60 @@
+{
+  "name": "Your Name",
+  "site_url": "",
+  "description": "Your Name's personal website: who I am, what I work on, and how to reach me.",
+  "photo": "assets/placeholder-photo.jpg",
+  "photo_alt": "Portrait of Your Name",
+  "bio": [
+    "Welcome to my new website. Replace this paragraph with a short introduction: who you are, where you work or study, and what you work on. You can make words **bold** or *italic* and add [links](https://example.com).",
+    "A second paragraph is a good place for what you are doing right now. Remove it if you do not need it."
+  ],
+  "looking": "",
+  "links": [
+    {
+      "label": "you@example.com",
+      "url": "mailto:you@example.com"
+    },
+    {
+      "label": "GitHub",
+      "url": "https://github.com/your-username"
+    }
+  ],
+  "news": [
+    {
+      "date": "",
+      "text": "Launched this website."
+    }
+  ],
+  "publications_note": "",
+  "publications": [
+    {
+      "id": "example",
+      "title": "An Example Paper or Project: Replace This With Your Own",
+      "title_url": "",
+      "authors": "**Your Name**, A. Coauthor",
+      "venue": "*Conference or Journal Name*, 2026",
+      "links": [],
+      "summary": "Two or three plain sentences: the problem, what you did, and the main result. Drag a picture or a short video onto this entry in the editor to show it next to the text.",
+      "media": {
+        "kind": "none"
+      }
+    }
+  ],
+  "current_work": "",
+  "experience": [
+    {
+      "role": "Your Job Title",
+      "place": "Team or Company, City",
+      "when": "2025 – present",
+      "details": "One sentence about what you do there."
+    }
+  ],
+  "education": [
+    {
+      "bold": "Your Degree",
+      "rest": "Your University",
+      "when": "2021 – 2025"
+    }
+  ],
+  "updated": ""
+}

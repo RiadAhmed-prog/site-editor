@@ -1,0 +1,144 @@
+# Website editor
+
+Make and edit a personal website without writing any HTML. The site is hosted for free by
+[GitHub Pages](https://pages.github.com); this editor runs on your own computer, shows a live
+preview while you type, and puts your changes online when you press **Publish**.
+
+It makes a single clean page: your name, photo and introduction, then news, papers or projects
+(each with a picture or a short looping video), experience and education.
+
+## Get started
+
+You need a free [GitHub account](https://github.com/signup), plus **Git** and **Python 3.8 or newer**
+on your computer.
+
+1. **Make the repository that will hold your website.** On GitHub, create a new **public**
+   repository named `your-username.github.io` (use your real username) and leave it empty.
+   [Create it here](https://github.com/new).
+2. **Get the editor and start it.**
+
+       git clone <address of this repository> site-editor
+       cd site-editor
+       ./start-editor.sh
+
+   On macOS you can double-click `start-editor.command`; on Windows, `start-editor.bat`.
+   The first start installs the one thing the editor needs (Pillow, for pictures).
+3. **Connect.** The page that opens asks for your GitHub username and your name. Press
+   **Connect**. The editor downloads your repository and puts a starter site in it.
+4. **Make it yours, then press Publish.** About a minute later your site is live at
+   `https://your-username.github.io`.
+
+On Linux, `./install-desktop-icon.sh` adds a "Website Editor" icon to the app menu and desktop.
+
+### Signing in to GitHub
+
+Publishing uses the GitHub sign-in already on your computer (an SSH key, or a saved login).
+If Publish says GitHub did not accept the sign-in, create an access token and paste it into the
+**Settings** tab:
+
+- quickest: a [classic token](https://github.com/settings/tokens/new?scopes=public_repo&description=Website%20editor)
+  with the `public_repo` box ticked;
+- most careful: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to your
+  website repository, with "Contents: Read and write".
+
+The token is kept in a private file on your computer. It is never written into your website.
+
+## Using the editor
+
+The left side has a tab for each part of the site. The right side shows your site as visitors
+will see it and updates a moment after you type. "Computer" and "Phone" switch the preview size.
+
+- **Save:** there is no Save button. Every change is saved on your computer automatically.
+- **Pictures, videos, your CV:** drag the file from a folder onto a dashed box (or click the box
+  to choose it). Photos are cropped to a square, paper pictures to a wide 16:9 shape. Videos are
+  converted when needed so they play everywhere and fit GitHub's size limit; the page shows a
+  4-second silent loop and plays the whole video when clicked. Videos need
+  [ffmpeg](https://ffmpeg.org) installed.
+- **Add, reorder, delete:** use the dashed **+ Add …** button, and **Up**, **Down**, **Remove** on
+  each item. Removed something by mistake? Press **Undo** in the black message at the bottom.
+- **Bold, italic, links:** select words and press **Bold**, **Italic** or **Link**. To change or
+  remove a link, click on it and press **Link**.
+- **Not an academic?** In **Settings**, rename "Selected publications" to "Projects" (or anything
+  else). A part of the page with nothing in it is simply left off.
+- **Settings** also has the link color, your website address, and the GitHub connection.
+
+### Publishing
+
+Nothing goes online until you press **Publish** (top right). It lists what changed, sends it to
+GitHub, and waits until the website shows the new version. If something goes wrong it says so
+in plain words, and your changes stay saved on your computer.
+
+**Undo unpublished changes** puts the editor back to what is online now.
+
+If a brand-new site never appears, open your repository on GitHub → Settings → Pages, and under
+"Build and deployment" choose "Deploy from a branch" with the `main` branch.
+
+### Using it on a second computer
+
+Clone the editor there, start it, and connect with the same username. Because the repository
+already has your site, the editor downloads it instead of installing the starter site.
+
+## Safety rules built in
+
+- **Only website files are published**: `index.html`, `style.css`, `script.js`, `_content/`,
+  `assets/`, `videos/` and your CV. Anything else you keep in the website folder stays on your
+  computer, as do hidden files and files ending in `.db`, `.env`, `.key` and similar.
+- **Phone numbers are refused** unless you allow them in Settings, because public pages get
+  scanned for them.
+- **Commits use a private e-mail address** (`you@users.noreply.github.com`) unless you give one.
+- The editor only listens on your own computer (`127.0.0.1`).
+
+### Where things are kept
+
+| What | Where |
+| --- | --- |
+| Your website (a normal git repository) | `~/Websites/<repository name>`, or the folder you chose |
+| Which site is connected | `~/.local/share/site-editor/config.json` |
+| GitHub token, if you saved one | `~/.local/share/site-editor/github-token` (readable only by you) |
+| The last 200 versions of your page text | `~/.local/share/site-editor/backups/` |
+| Log, for when something goes wrong | `~/.local/share/site-editor/editor.log` |
+
+Nothing personal is stored in the editor's own folder, so you can share or update it freely.
+
+## For developers
+
+No build step and no framework: Python's standard library on the server, plain ES modules in
+the browser. Pillow is the only dependency.
+
+    editor.py              entry point
+    site_editor/
+      config.py            paths, per-user settings, the connected website folder
+      build.py             site.json -> index.html (the page layout lives here)
+      content.py           loading, checking and saving site.json
+      media.py             photo, pictures, videos, CV
+      gitops.py            what changed, publish, undo
+      link.py              connecting a repository, installing the starter site
+      server.py            the local web server and its /api/ routes
+    static/                the editor page
+      js/main.js           start here
+      js/store.js          the shared `site` object and editor state
+      js/dropzone.js       the drag-and-drop box
+      js/tabs/             one module per tab; js/tabs/index.js lists them
+    template/              the starter site copied into a new repository
+    tests/                 python3 -m unittest discover -s tests -v
+
+How a change travels: the page edits the `site` object → `POST /api/content` → `content.py`
+checks it and writes `_content/site.json` → `build.py` rewrites `index.html` → the preview
+reloads. Publish is `git add` of the website files, `commit`, `push`.
+
+- **Change the look of a site:** edit `style.css` in the website folder. `template/style.css` is
+  only the starting point for new sites.
+- **Change the page layout:** `site_editor/build.py`.
+- **Add a tab to the editor:** write `static/js/tabs/yours.js` exporting
+  `{ id, label, anchor, render }` and add it to `static/js/tabs/index.js`. If it stores new
+  fields in `site.json`, render them in `build.py`.
+- **Text syntax** stored in `site.json` (the editor hides it): `**bold**`, `*italic*`,
+  `[words](address)`, and `x_{sub}` for subscripts.
+- **Try things without touching a real site:**
+  `SITE_EDITOR_HOME=/tmp/se-data SITE_EDITOR_SITES=/tmp/se-sites python3 editor.py --port 8800`
+  starts a separate, empty editor. In the connect box you can type the path of a local bare
+  repository (`git init --bare /tmp/fake.git`) instead of a GitHub name.
+- `python3 editor.py --repo <folder>` opens a website folder for one run without connecting it.
+
+The tests need no internet and never touch your real site: a temporary bare repository plays
+the part of GitHub.

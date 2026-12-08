@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Nothing personal belongs in this folder: the connected website, the GitHub token and the
+# backups live outside it (see README, "Where things are kept"). These are a safety net.
+config.json
+github-token
+/token
+*.log
+/sites/
+.claude/
+.DS_Store
