@@ -49,7 +49,7 @@ def theme_of(site):
     for flag in FLAGS:
         t[flag] = raw.get(flag) is True
     accent = (raw.get('accent') or '').strip() if isinstance(raw.get('accent'), str) else ''
-    t['accent'] = accent.lower() if COLOR_RE.match(accent) else ''
+    t['accent'] = accent if COLOR_RE.match(accent) else ''
     return t
 
 
@@ -132,7 +132,9 @@ def palette(t, dark):
 
 
 def light_link(accent):
-    """The link color on a white page: the chosen color, darkened only if it would be hard to read."""
+    """The link color on a white page: the chosen color exactly as typed, darkened only if it would be hard to read."""
+    if contrast(accent, '#ffffff') >= 4.5:
+        return accent
     return readable_on(accent, '#ffffff', '#000000')
 
 
@@ -155,9 +157,10 @@ DARK_EXTRA = '.portrait[src$="placeholder-photo.jpg"] { filter: invert(1) hue-ro
 PRINT_CSS = '''
 @media print {
   :root { color-scheme: light; --bg: #fff; --text: #1d1d1f; --heading: #111; --muted: #5f6368; --faint: #b0b0b0;
-    --rule: #e6e6e6; --media-bg: #f2f2f2; --link: #1667c4; }
+    --rule: #e6e6e6; --media-bg: #f2f2f2; --link: %(link)s; }
   .site-nav, .side-nav, .nav-toggle { display: none !important; }
-  .page > .intro[hidden], .page > section[hidden] { display: revert !important; }
+  .page > .intro[hidden] { display: grid !important; }
+  .page > section[hidden] { display: block !important; }
   .sidebar { position: static; max-height: none; overflow: visible; }
   .portrait { filter: none !important; }
 }
@@ -184,7 +187,7 @@ html { scroll-padding-top: calc(var(--nav-h, 58px) + 16px); }
 /* The drop-down: on phones, and whenever the menu would not fit on one line (the script decides). */
 .site-nav.compact .nav-toggle { display: inline-flex; }
 .site-nav.compact nav { display: none; position: absolute; left: 0; right: 0; top: 100%%;
-  max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; overscroll-behavior: contain;
+  max-height: calc(100vh - var(--nav-h, 54px)); max-height: calc(100dvh - var(--nav-h, 54px)); overflow-y: auto; overscroll-behavior: contain;
   background: var(--panel, #fff); border-bottom: 1px solid var(--rule); box-shadow: 0 12px 24px var(--shadow, rgba(0, 0, 0, 0.12)); }
 .site-nav.compact.open nav { display: block; }
 .site-nav.compact .nav-links { flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 4px 18px 12px;
@@ -202,9 +205,11 @@ html { scroll-padding-top: calc(var(--nav-h, 58px) + 16px); }
 '''
 
 PAGES_CSS = '''
-[hidden] { display: none !important; }
-.js .page > section { margin-top: 0; }
-.js .page > .intro + .footer, .js .page > section + .footer { margin-top: 48px; }
+@media screen {
+  [hidden] { display: none !important; }
+  .js .page > section { margin-top: 0; }
+  .js .page > .intro + .footer, .js .page > section + .footer { margin-top: 48px; }
+}
 '''
 
 SIDEBAR_CSS = '''
@@ -287,15 +292,16 @@ def css(t):
                    '@media (max-width: 860px) { .intro { grid-template-columns: 220px minmax(0, 1fr); } }\n'
                    '@media (max-width: 640px) { .portrait { order: 0; } }')
 
-    if t['hide_paper_media']:
-        out.append('.pub-media { display: none; }\n.pub, .pub.no-media { grid-template-columns: minmax(0, 1fr); }')
-
     if t['layout'] in ('menu', 'pages'):
         out.append(NAV_CSS.strip() % {'width': WIDTHS[t['width']]})
     if t['layout'] == 'pages':
         out.append(PAGES_CSS.strip())
     if t['layout'] == 'sidebar':
         out.append(SIDEBAR_CSS.strip() % {'width': width})
+
+    # After the layouts, so it wins over the sidebar's narrower picture columns.
+    if t['hide_paper_media']:
+        out.append('.pub-media { display: none; }\n.pub, .pub.no-media { grid-template-columns: minmax(0, 1fr); }')
 
     # Sizes come after the layouts, so they win over the menu's own sizes.
     if t['size'] == 'small':
@@ -306,7 +312,7 @@ def css(t):
                    '@media (min-width: 641px) { h1 { font-size: 46px; } h2 { font-size: 28px; } }')
 
     if t['mode'] != 'light' or t['layout'] in MENU_LAYOUTS:
-        out.append(PRINT_CSS.strip())
+        out.append(PRINT_CSS.strip() % {'link': light_link(t['accent'] or DEFAULT_LINK)})
     return '\n'.join(out)
 
 
@@ -356,7 +362,10 @@ NAV_SCRIPT = '''
   window.addEventListener('resize', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 
+  var marked = null;
   function mark(part) {
+    if (part === marked) return;
+    marked = part;
     var id = part.id || 'top';
     links.forEach(function (a) {
       if (a.getAttribute('href') === '#' + id) a.setAttribute('aria-current', pages ? 'page' : 'true');
@@ -377,14 +386,17 @@ NAV_SCRIPT = '''
       if (target && target !== part) target.scrollIntoView();
       else window.scrollTo(0, 0);
     };
+    var placedAt = -1;   // where route() left the page
     var route = function () {
       var id = '';
       try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = ''; }
       var target = id && id !== 'top' ? document.getElementById(id) : null;
       show(partOf(target) || home, target);
+      placedAt = window.scrollY;
     };
     window.addEventListener('hashchange', route);
-    window.addEventListener('load', route);
+    // Pictures that load late move things: put the reader back on the part, unless they scrolled meanwhile.
+    window.addEventListener('load', function () { if (window.scrollY === placedAt) route(); });
     route();
     window.siteShowPart = function (el) { var p = partOf(el); if (p) show(p, el); };
   } else {

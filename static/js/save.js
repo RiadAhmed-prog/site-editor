@@ -54,14 +54,26 @@ export function flushSave() {
 export function adoptServerFields(server) {
   site.updated = server.updated;
   var theirs = server.sections || [];
-  var renamed = site.sections.length === theirs.length && site.sections.some(function (sec, i) { return sec.id !== theirs[i].id; });
-  if (renamed) {
+  var map = {}, renamed = false;
+  if (site.sections.length === theirs.length) {
     site.sections.forEach(function (sec, i) {
-      if (state.tab === 'sec-' + sec.id) state.tab = 'sec-' + theirs[i].id;
-      sec.id = theirs[i].id;
+      if (sec.id !== theirs[i].id && !(sec.id in map)) { map[sec.id] = theirs[i].id; renamed = true; }
     });
-    ['order', 'hidden', 'menu_labels'].forEach(function (k) { if (server[k]) site[k] = server[k]; else delete site[k]; });
-    hooks.renderPanel();
+  }
+  if (renamed) {
+    var follow = function (id) { return Object.prototype.hasOwnProperty.call(map, id) ? map[id] : id; };
+    site.sections.forEach(function (sec, i) { sec.id = theirs[i].id; });
+    if (Array.isArray(site.order)) site.order = site.order.map(follow);
+    if (Array.isArray(site.hidden)) site.hidden = site.hidden.map(follow);
+    if (site.menu_labels) {
+      var labels = {};
+      Object.keys(site.menu_labels).forEach(function (k) { labels[follow(k)] = site.menu_labels[k]; });
+      site.menu_labels = labels;
+    }
+    if (state.tab.indexOf('sec-') === 0) state.tab = 'sec-' + follow(state.tab.slice(4));
+    var typing = document.activeElement && document.activeElement.closest &&
+      document.activeElement.closest('#panel input, #panel textarea, #panel [contenteditable]');
+    if (typing) hooks.buildTabs(); else hooks.renderPanel();
   }
   (server.publications || []).forEach(function (p, i) {
     var mine = site.publications[i];

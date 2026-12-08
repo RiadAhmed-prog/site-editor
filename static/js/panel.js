@@ -97,7 +97,16 @@ export function renderPanel() {
   });
   if (focusKey) {
     var again = panel.querySelector('[data-focus="' + CSS.escape(focusKey) + '"]');
-    if (again && !again.disabled) {
+    // A move button that became disabled (the part reached the top or bottom): its partner instead.
+    if (again && again.disabled && /^(up|down)-/.test(focusKey)) {
+      again = panel.querySelector('[data-focus="' + CSS.escape(focusKey.replace(/^(up|down)/, function (m) { return m === 'up' ? 'down' : 'up'; })) + '"]');
+    }
+    if (!again || again.disabled) {
+      // The control is gone (e.g. "Show it again" after showing it): the tab's heading keeps the place.
+      again = panel.querySelector('h2');
+      if (again) again.setAttribute('tabindex', '-1');
+    }
+    if (again) {
       again.focus({ preventScroll: true });
       // A moved part's arrows travel with it: keep them in view.
       if (/^(up|down)-/.test(focusKey)) again.scrollIntoView({ block: 'nearest' });
@@ -122,3 +131,9 @@ export function showTab(name) {
 }
 
 hooks.renderPanel = renderPanel;
+hooks.buildTabs = function () {
+  buildTabs();
+  document.querySelectorAll('.tabs button[role=tab]').forEach(function (b) {
+    b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false');
+  });
+};

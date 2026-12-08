@@ -156,7 +156,7 @@ def render_row(bold, rest, when, details=''):
 
 
 # Ids a section the person adds can never take: the built-in parts, and "intro" (the introduction).
-RESERVED_IDS = tuple(HEADINGS) + ('intro', 'about', 'top')
+RESERVED_IDS = tuple(HEADINGS) + ('intro',)   # 'intro' names the top part in menu_labels
 
 
 def text(value):

@@ -39,9 +39,9 @@ var LAYOUTS = [
   ['sidebar', 'Sidebar', 'Photo, name, links and the menu stay in a column on the left while the rest scrolls.']
 ];
 
-// Ready-made looks: one click sets the choices in LOOK_KEYS at once (a key not listed goes back to
-// its default). Everything stays changeable afterwards.
-var LOOK_KEYS = ['layout', 'font', 'mode', 'photo_shape', 'photo_side', 'size', 'width', 'accent'];
+// Ready-made looks: one click sets the choices in LOOK_KEYS at once (a key the look does not list goes
+// back to its default). Text size, page width and photo side are not part of a look and stay as chosen.
+var LOOK_KEYS = ['layout', 'font', 'mode', 'photo_shape', 'accent'];
 var LOOKS = [
   ['Classic', 'Original style', {}],
   ['Modern', 'Menu bar, clean font, teal', { layout: 'menu', font: 'modern', photo_shape: 'rounded', accent: '#0f766e' }],
@@ -176,6 +176,7 @@ function colorPicker() {
       var saved = before;
       before = null;
       changed(true);
+      if (saved === null) return;
       toast('Link color changed.', 'Undo', function () { site.theme = JSON.parse(saved); if (!site.theme) delete site.theme; changed(true); });
     } });
   var swatches = COLORS.map(function (c) {

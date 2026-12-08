@@ -228,6 +228,44 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(site['hidden'], ['awards'])
         self.assertEqual(site['menu_labels'], {'awards': 'Prizes'})
 
+    def test_settings_stay_with_the_part_they_name(self):
+        # Two sections with the same id: the first keeps it, and so do the settings.
+        dup = content.clean_site({'publications': [], 'hidden': ['awards'], 'sections': [
+            {'id': 'awards', 'title': 'First', 'items': [{'bold': 'x'}]}, {'id': 'awards', 'title': 'Second', 'items': [{'bold': 'y'}]}]})
+        self.assertEqual([sec['id'] for sec in dup['sections']], ['awards', 'awards-2'])
+        self.assertEqual(dup['hidden'], ['awards'])
+        # A section that borrowed a built-in part's id: settings for that id stay with the built-in part.
+        borrowed = content.clean_site({'publications': [], 'hidden': ['news'], 'menu_labels': {'news': 'Updates', 'intro': 'Me'},
+                                       'sections': [{'id': 'news', 'title': 'Mine', 'items': [{'bold': 'x'}]},
+                                                    {'id': 'intro', 'title': 'Also mine', 'items': [{'bold': 'y'}]}]})
+        self.assertEqual(borrowed['hidden'], ['news'])
+        self.assertEqual(borrowed['menu_labels'], {'news': 'Updates', 'intro': 'Me'})
+        # 'about' and 'top' are fine for sections: their anchors are #s-about and #s-top.
+        kept = content.clean_site({'publications': [], 'sections': [{'id': 'about', 'title': 'About', 'items': [{'bold': 'x'}]}]})
+        self.assertEqual(kept['sections'][0]['id'], 'about')
+
+    def test_editor_gets_final_section_ids(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / '_content').mkdir()
+            (Path(d) / '_content' / 'site.json').write_text(json.dumps({'sections': [{'id': 'Awards', 'title': 'A'}], 'hidden': ['Awards']}))
+            config.use_repo(Path(d), 'main', remember=False)
+            site = content.load_for_editor()
+            self.assertEqual(site['sections'][0]['id'], 'awards')
+            self.assertEqual(site['hidden'], ['awards'])
+            self.assertNotIn('order', site)
+
+    def test_layout_details(self):
+        from site_editor import themes
+        pages = themes.css(themes.theme_of({'theme': {'layout': 'pages', 'accent': '#9f1239', 'mode': 'dark'}}))
+        # One part at a time on screens only; printing gives every part with its own layout and the chosen color.
+        self.assertIn('@media screen {\n  [hidden]', pages)
+        self.assertIn('.page > .intro[hidden] { display: grid !important; }', pages)
+        self.assertIn('--link: #9f1239; }', pages.split('@media print')[1])
+        self.assertIn('100dvh - var(--nav-h', pages)
+        side = themes.css(themes.theme_of({'theme': {'layout': 'sidebar', 'hide_paper_media': True}}))
+        self.assertGreater(side.index('.pub-media { display: none; }'), side.index('@container'))
+        self.assertIn('--link: #AA3300;', themes.css(themes.theme_of({'theme': {'accent': '#AA3300'}})))
+
     def test_line_with_blank_bold_part_still_shows(self):
         page = build.build(self.site(sections=[{'id': 'a', 'title': 'Awards', 'items': [{'bold': ' ', 'rest': 'Best paper', 'when': '2024'}]}]), 'x')
         self.assertIn('Best paper', page)
@@ -242,7 +280,7 @@ class DesignTests(unittest.TestCase):
                                                                    'mode': 'bogus', 'hide_updated': 'yes', 'extra': 1},
                                    'hidden': ['news', 'news', 'nope', 5], 'menu_labels': {'news': ' Updates ', 'zzz': 'x', 'intro': ''},
                                    'page_title': '  ', 'footer': ' hi '})
-        self.assertEqual(site['theme'], {'layout': 'menu', 'accent': '#abc'})
+        self.assertEqual(site['theme'], {'layout': 'menu', 'accent': '#ABC'})  # kept as typed, like older versions
         self.assertEqual(site['hidden'], ['news'])
         self.assertEqual(site['menu_labels'], {'news': 'Updates'})
         self.assertNotIn('page_title', site)

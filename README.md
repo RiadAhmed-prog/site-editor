@@ -86,9 +86,16 @@ A short guide opens the first time; **? Help** in the top bar brings it back.
   4-second silent loop and plays the whole video when clicked. Videos need
   [ffmpeg](https://ffmpeg.org) installed.
 - **Add, reorder, delete:** use the dashed **+ Add …** button, and **Up**, **Down**, **Remove** on
-  each item. Removed something by mistake? Press **Undo** in the black message at the bottom.
+  each item. Removed something by mistake? Press **Undo** in the black message at the bottom, or
+  **Ctrl+Z** (⌘Z on a Mac). That also undoes design changes.
+- **Rename or hide a part:** the box at the top of each tab is the heading on your page (for
+  example, rename "Selected publications" to "Projects"; the tab follows). **Hide this part**
+  leaves it off the website without deleting anything.
 - **Bold, italic, links:** select words and press **Bold**, **Italic** or **Link**. To change or
-  remove a link, click on it and press **Link**.
+  remove a link, click on it and press **Link**. In the introduction and text sections, **Enter**
+  starts a new paragraph, and pasting several paragraphs keeps them apart.
+- **Links under your name:** "Text shown" is what visitors see; "Goes to" is where the link
+  leads. Typing an e-mail address as the text fills in the address too.
 - **Add your own sections:** press **+ New section** in the row of tabs to add a part to your
   page, like Awards, Teaching, Talks or Skills. Each one gets its own tab. Choose whether it
   holds a list of lines (like Education) or paragraphs of text, and use **Move up** / **Move
@@ -113,8 +120,8 @@ A short guide opens the first time; **? Help** in the top bar brings it back.
 
 ### Publishing
 
-Nothing goes online until you press **Publish** (top right). It lists what changed, sends it to
-GitHub, and waits until the website shows the new version. If something goes wrong it says so
+Nothing goes online until you press **Publish** (top right). It lists what changed, warns about
+anything still left from the starter site (the grey photo, example links), sends it to GitHub, and waits until the website shows the new version. If something goes wrong it says so
 in plain words, and your changes stay saved on your computer.
 
 **Undo unpublished changes** puts the editor back to what is online now.

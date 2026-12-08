@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/setup':
                 return self.send_json(link.state())
             if path == '/api/content':
-                return self.send_json({'site': content.load_site(), 'status': gitops.status()})
+                return self.send_json({'site': content.load_for_editor(), 'status': gitops.status()})
             if path == '/api/status':
                 return self.send_json(gitops.status())
             if path == '/api/live':

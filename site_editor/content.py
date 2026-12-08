@@ -24,6 +24,19 @@ def load_site():
         return json.load(f)
 
 
+def load_for_editor():
+    """site.json as the editor gets it: section ids already in their final form, so the server
+    never has to rename a section while someone is typing."""
+    site = load_site()
+    if isinstance(site, dict) and site.get('sections'):
+        had = {k: k in site for k in ('order', 'hidden', 'menu_labels')}
+        clean_sections(site)
+        for key, present in had.items():
+            if not present and not site.get(key):
+                site.pop(key, None)
+    return site
+
+
 def iter_strings(obj):
     if isinstance(obj, str):
         yield obj
@@ -157,7 +170,7 @@ def as_list(value):
 def clean_sections(site):
     """Parts of the page the person added. Each keeps both its list and its paragraphs, so switching
     between the two layouts never loses what was typed."""
-    used, sections, renamed = set(build.RESERVED_IDS), [], {}
+    used, sections, renamed, kept = set(build.RESERVED_IDS), [], {}, set()
     for sec in site.get('sections') if isinstance(site.get('sections'), list) else []:
         if not isinstance(sec, dict):
             continue
@@ -167,8 +180,12 @@ def clean_sections(site):
         while sid in used:
             sid, n = '%s-%d' % (base, n), n + 1
         used.add(sid)
-        if old and old != sid:
-            renamed.setdefault(old, sid)   # with two equal ids, settings follow the first
+        if old == sid:
+            kept.add(sid)
+        elif old and old not in build.RESERVED_IDS and old not in kept:
+            # Settings naming the old id follow this section. Not when the old id is a built-in
+            # part's (those settings are about the built-in part) or an earlier section kept it.
+            renamed.setdefault(old, sid)
         items = [{k: str(x.get(k) or '') for k in ('bold', 'rest', 'when', 'details')}
                  for x in as_list(sec.get('items')) if isinstance(x, dict)]
         paragraphs = [p for p in as_list(sec.get('paragraphs')) if isinstance(p, str)]
