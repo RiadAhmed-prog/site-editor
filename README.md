@@ -17,7 +17,7 @@ on your computer.
    [Create it here](https://github.com/new).
 2. **Get the editor and start it.**
 
-       git clone <address of this repository> site-editor
+       git clone https://github.com/RiadAhmed-prog/site-editor.git
        cd site-editor
        ./start-editor.sh
 
