@@ -229,7 +229,14 @@ class Handler(BaseHTTPRequestHandler):
                     left -= len(chunk)
             return media.save_upload(q.get('kind'), tmp, q)
         finally:
-            Path(tmp).unlink(missing_ok=True)
+            try:
+                Path(tmp).unlink()
+            except OSError:
+                pass   # a leftover temporary file must never turn a good upload into an error
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'
 
 
 def already_running(port):
@@ -266,7 +273,7 @@ def main():
         return
     for candidate in range(port, port + 20):
         try:
-            server = ThreadingHTTPServer(('127.0.0.1', candidate), Handler)
+            server = Server(('127.0.0.1', candidate), Handler)
             break
         except OSError:
             continue

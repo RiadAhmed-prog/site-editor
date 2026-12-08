@@ -18,7 +18,7 @@ export function api(path, opts) {
       return data;
     });
   }, function () {
-    throw new Error('The editor program is not running. Start it again (the "Website Editor" icon, or start-editor.sh in the editor folder).');
+    throw new Error('The editor program is not running. Start it again: the "Website Editor" icon, or the start-editor file in the editor folder.');
   });
 }
 

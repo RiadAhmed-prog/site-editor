@@ -9,26 +9,56 @@ It makes a single clean page: your name, photo and introduction, then news, pape
 
 ## Get started
 
-You need a free [GitHub account](https://github.com/signup), plus **Git** and **Python 3.8 or newer**
-on your computer.
+You need a free [GitHub account](https://github.com/signup), and on your computer:
+
+- **Git**: [git-scm.com](https://git-scm.com/downloads) (on Windows, "Git for Windows")
+- **Python 3.8 or newer**: [python.org](https://www.python.org/downloads/). On Windows, tick
+  **"Add python.exe to PATH"** in the installer.
 
 1. **Make the repository that will hold your website.** On GitHub, create a new **public**
    repository named `your-username.github.io` (use your real username) and leave it empty.
    [Create it here](https://github.com/new).
+
 2. **Get the editor and start it.**
+
+   **Windows** (Command Prompt or PowerShell):
+
+       git clone https://github.com/RiadAhmed-prog/site-editor.git
+       cd site-editor
+       start-editor.bat
+
+   In PowerShell, type `.\start-editor.bat`. Later you can simply double-click `start-editor.bat`
+   in the folder, or run `install-desktop-icon.bat` once to get a "Website Editor" shortcut on
+   your desktop. Do not use `start-editor.sh` on Windows: that one is for macOS and Linux.
+
+   **macOS** (Terminal):
 
        git clone https://github.com/RiadAhmed-prog/site-editor.git
        cd site-editor
        ./start-editor.sh
 
-   On macOS you can double-click `start-editor.command`; on Windows, `start-editor.bat`.
-   The first start installs the one thing the editor needs (Pillow, for pictures).
+   Later you can double-click `start-editor.command` in Finder.
+
+   **Linux**:
+
+       git clone https://github.com/RiadAhmed-prog/site-editor.git
+       cd site-editor
+       ./start-editor.sh
+
+   `./install-desktop-icon.sh` adds a "Website Editor" icon to the app menu and desktop.
+
+   On every system, the first start sets up the one thing the editor needs (Pillow, for
+   pictures), then opens the editor in your web browser. Keep the window it started in open
+   while you edit.
+
 3. **Connect.** The page that opens asks for your GitHub username and your name. Press
    **Connect**. The editor downloads your repository and puts a starter site in it.
+
 4. **Make it yours, then press Publish.** About a minute later your site is live at
    `https://your-username.github.io`.
 
-On Linux, `./install-desktop-icon.sh` adds a "Website Editor" icon to the app menu and desktop.
+**Already cloned an earlier version?** Run `git pull` inside the `site-editor` folder to get
+the newest one.
 
 ### Signing in to GitHub
 
@@ -92,12 +122,13 @@ already has your site, the editor downloads it instead of installing the starter
 
 | What | Where |
 | --- | --- |
-| Your website (a normal git repository) | `~/Websites/<repository name>`, or the folder you chose |
+| Your website (a normal git repository) | `Websites/<repository name>` in your home folder, or the folder you chose |
 | Which site is connected | `~/.local/share/site-editor/config.json` |
 | GitHub token, if you saved one | `~/.local/share/site-editor/github-token` (readable only by you) |
 | The last 200 versions of your page text | `~/.local/share/site-editor/backups/` |
 | Log, for when something goes wrong | `~/.local/share/site-editor/editor.log` |
 
+`~` is your home folder: `C:\Users\you` on Windows, `/Users/you` on macOS, `/home/you` on Linux.
 Nothing personal is stored in the editor's own folder, so you can share or update it freely.
 
 ## For developers
@@ -120,7 +151,7 @@ the browser. Pillow is the only dependency.
       js/dropzone.js       the drag-and-drop box
       js/tabs/             one module per tab; js/tabs/index.js lists them
     template/              the starter site copied into a new repository
-    tests/                 python3 -m unittest discover -s tests -v
+    tests/                 python3 -m unittest discover -s tests -v   (on Windows: py -3 -m ...)
 
 How a change travels: the page edits the `site` object → `POST /api/content` → `content.py`
 checks it and writes `_content/site.json` → `build.py` rewrites `index.html` → the preview

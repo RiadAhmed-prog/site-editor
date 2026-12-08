@@ -286,6 +286,7 @@ class TokenTests(unittest.TestCase):
     def tearDown(self):
         config.save_github_token('')
 
+    @unittest.skipUnless(shutil.which('sh'), 'needs a POSIX shell (Git for Windows brings its own)')
     def test_token_is_private_and_only_given_to_network_commands(self):
         with self.assertRaises(UserError):
             config.save_github_token('too short')

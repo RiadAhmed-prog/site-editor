@@ -25,7 +25,7 @@ def run_git(args, cwd=None, timeout=60, net=False):
         cmd += ['-c', 'credential.helper=', '-c', 'credential.helper=' + TOKEN_HELPER]
     try:
         return subprocess.run(cmd + list(args), cwd=str(cwd) if cwd else None, capture_output=True, text=True,
-                              timeout=timeout, env=env)
+                              encoding='utf-8', errors='replace', timeout=timeout, env=env)
     except FileNotFoundError:
         raise UserError('Git is not installed on this computer. Install it from https://git-scm.com and start '
                         'the editor again.')

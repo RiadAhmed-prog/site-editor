@@ -1,0 +1,6 @@
+# Each launcher needs the line endings of the system that runs it, whatever computer cloned it.
+*.bat      text eol=crlf
+*.sh       text eol=lf
+*.command  text eol=lf
+*.png      binary
+*.jpg      binary

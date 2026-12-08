@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from datetime import datetime
 
 from . import config, content
@@ -35,10 +36,11 @@ def open_picture(tmp):
     try:
         from PIL import Image, ImageOps
     except ImportError:
-        raise UserError('Pictures need the "Pillow" package, which is not installed. In the editor folder, run: '
-                        'python3 -m pip install -r requirements.txt   and start the editor again.')
+        raise UserError('Pictures need the "Pillow" package, which is not installed. Run this, then start the '
+                        'editor again:   "%s" -m pip install Pillow' % sys.executable)
     try:
-        return ImageOps.exif_transpose(Image.open(tmp)).convert('RGB'), Image
+        with Image.open(tmp) as original:   # closed here: Windows cannot delete a file that is still open
+            return ImageOps.exif_transpose(original).convert('RGB'), Image
     except Exception:
         raise UserError('That file is not a picture the editor can read. Use a JPG or PNG picture.')
 
@@ -104,7 +106,8 @@ def run_ffmpeg(args, what):
     if not FFMPEG:
         raise UserError('Video tools (ffmpeg) are not installed on this computer, so %s is not possible. '
                         'Install ffmpeg, or use a picture instead.' % what)
-    r = subprocess.run([FFMPEG, '-y', '-v', 'error', *args], capture_output=True, text=True, timeout=3600)
+    r = subprocess.run([FFMPEG, '-y', '-v', 'error', *args], capture_output=True, text=True,
+                       encoding='utf-8', errors='replace', timeout=3600)
     if r.returncode != 0:
         raise UserError('The video could not be processed. Try another file (MP4 works best).', r.stderr[-2000:])
 
@@ -114,7 +117,7 @@ def probe(path):
         return {}
     r = subprocess.run([FFPROBE, '-v', 'error', '-select_streams', 'v:0', '-show_entries',
                         'stream=codec_name:format=duration', '-of', 'json', str(path)],
-                       capture_output=True, text=True, timeout=120)
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
     try:
         info = json.loads(r.stdout)
         return {'codec': (info.get('streams') or [{}])[0].get('codec_name'),
