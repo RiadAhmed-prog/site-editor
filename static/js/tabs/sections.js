@@ -1,6 +1,6 @@
 // Parts of the page the person adds themselves ("Awards", "Teaching", "Talks", ...). Each one gets
 // its own tab. A section is either a list of lines (like Education) or plain paragraphs.
-import { h, toast } from '../dom.js';
+import { h, toast, confirmBox } from '../dom.js';
 import { site, state } from '../store.js';
 import { changed } from '../save.js';
 import { field, textInput, itemTools, addButton } from '../fields.js';
@@ -41,10 +41,15 @@ export function movePart(id, d) {
   var order = pageOrder();
   var i = order.indexOf(id), j = i + d;
   if (i === -1 || j < 0 || j >= order.length) return;
+  var before = site.order ? site.order.slice() : null;
   order[i] = order[j];
   order[j] = id;
   site.order = order;
   changed(true);
+  toast('Moved "' + partName(id) + '" ' + (d < 0 ? 'up.' : 'down.'), 'Undo', function () {
+    if (before) site.order = before; else delete site.order;
+    changed(true);
+  });
 }
 
 export function addSection() {
@@ -57,18 +62,33 @@ export function addSection() {
   changed(true);
 }
 
+function hasContent(sec) {
+  return sec.items.some(function (x) { return (x.bold || x.rest || x.when || x.details || '').trim(); }) ||
+         sec.paragraphs.some(function (p) { return (p || '').trim(); });
+}
+
 function removeSection(sec) {
-  var i = site.sections.indexOf(sec);
-  var order = site.order ? site.order.slice() : null;
-  site.sections.splice(i, 1);
-  if (site.order) site.order = site.order.filter(function (id) { return id !== sec.id; });
-  state.tab = 'about';
-  changed(true);
-  toast('"' + partName(sec.id) + '" removed.', 'Undo', function () {
-    site.sections.splice(i, 0, sec);
-    if (order) site.order = order;
-    state.tab = tabId(sec);
+  var name = partName(sec.id);
+  var ask = hasContent(sec)
+    ? confirmBox('Remove "' + name + '"?', 'The section and everything in it will be removed from your page.', 'Remove')
+    : Promise.resolve(true);
+  ask.then(function (yes) {
+    if (!yes) return;
+    var i = site.sections.indexOf(sec);
+    var at = pageOrder().indexOf(sec.id);
+    site.sections.splice(i, 1);
+    if (site.order) site.order = site.order.filter(function (id) { return id !== sec.id; });
+    state.tab = 'about';
     changed(true);
+    toast('"' + name + '" removed.', 'Undo', function () {
+      // Put it back in its old place, keeping any moves made since.
+      site.sections.splice(Math.min(i, site.sections.length), 0, sec);
+      var order = pageOrder().filter(function (id) { return id !== sec.id; });
+      order.splice(Math.min(at, order.length), 0, sec.id);
+      site.order = order;
+      state.tab = tabId(sec);
+      changed(true);
+    });
   });
 }
 
@@ -110,7 +130,7 @@ function renderSection(sec) {
   var isNew = sec === state.newItem;
   var heading = h('h2', { text: (sec.title || '').trim() || 'New section' });
   var title = textInput(sec, 'title', {
-    placeholder: 'e.g. ' + EXAMPLES.join(', '), required: true,
+    placeholder: 'e.g. ' + EXAMPLES.join(', '),
     onInput: function (v) {
       var b = document.querySelector('.tabs button[data-tab="' + tabId(sec) + '"]');
       if (b) b.textContent = v.trim() || 'New section';
@@ -120,7 +140,7 @@ function renderSection(sec) {
   var layout = h('div', { class: 'choices' });
   [['rows', 'A list of lines, like Education'], ['text', 'Paragraphs of text, like the introduction']].forEach(function (c) {
     layout.append(h('label', {},
-      h('input', { type: 'radio', name: 'layout-' + sec.id, value: c[0], checked: sec.layout === c[0], onchange: function () {
+      h('input', { type: 'radio', name: 'layout-' + sec.id, value: c[0], 'data-focus': 'holds-' + c[0], checked: sec.layout === c[0], onchange: function () {
         sec.layout = c[0];
         if (c[0] === 'rows' && !sec.items.length) sec.items.push(blankRow());
         if (c[0] === 'text' && !sec.paragraphs.length) sec.paragraphs.push('');
@@ -132,15 +152,15 @@ function renderSection(sec) {
 
   return h('div', {},
     heading,
-    h('p', { class: 'intro-note', text: 'A part of the page you added. It shows on your website once it has a name and something in it.' }),
+    h('p', { class: 'intro-note', text: 'A part of the page you added. It appears on your website once it has a name and at least one line or paragraph.' }),
     h('div', { 'data-new': isNew ? '1' : null }, field('Name of this section (its heading on the page)', title)),
     h('div', { class: 'field' }, h('div', { class: 'label', text: 'What it holds' }), layout),
     h('div', { class: 'field' },
       h('div', { class: 'label', text: 'Place on the page' }),
       h('div', { class: 'inline' },
         h('span', { class: 'help', text: 'Part ' + (at + 1) + ' of ' + order.length + (at > 0 ? ', after "' + partName(order[at - 1]) + '"' : ', right after the introduction') + '.' }),
-        h('button', { type: 'button', class: 'btn small', text: '↑ Move up', disabled: at === 0, onclick: function () { movePart(sec.id, -1); } }),
-        h('button', { type: 'button', class: 'btn small', text: '↓ Move down', disabled: at === order.length - 1, onclick: function () { movePart(sec.id, 1); } }))),
+        h('button', { type: 'button', class: 'btn small', 'data-focus': 'up-' + sec.id, text: '↑ Move up', disabled: at === 0, onclick: function () { movePart(sec.id, -1); } }),
+        h('button', { type: 'button', class: 'btn small', 'data-focus': 'down-' + sec.id, text: '↓ Move down', disabled: at === order.length - 1, onclick: function () { movePart(sec.id, 1); } }))),
     h('h3', { text: sec.layout === 'text' ? 'Text' : 'Lines' }),
     sec.layout === 'text' ? textEditor(sec) : rowsEditor(sec),
     FORMAT_HINT(),
@@ -155,17 +175,3 @@ export function sectionTabs() {
              render: function () { return renderSection(sec); } };
   });
 }
-
-// For the Settings tab: every part of the page with Up and Down.
-export function orderEditor() {
-  var order = pageOrder();
-  return h('div', { class: 'items order-list' }, order.map(function (id, i) {
-    return h('div', { class: 'item order-row' },
-      h('span', { class: 'order-num', text: String(i + 1) }),
-      h('span', { class: 'item-title', text: partName(id) }),
-      h('div', { class: 'item-tools' },
-        h('button', { type: 'button', text: '↑ Up', disabled: i === 0, onclick: function () { movePart(id, -1); } }),
-        h('button', { type: 'button', text: '↓ Down', disabled: i === order.length - 1, onclick: function () { movePart(id, 1); } })));
-  }));
-}
-

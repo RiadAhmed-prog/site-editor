@@ -77,6 +77,7 @@ The token is kept in a private file on your computer. It is never written into y
 
 The left side has a tab for each part of the site. The right side shows your site as visitors
 will see it and updates a moment after you type. "Computer" and "Phone" switch the preview size.
+A short guide opens the first time; **? Help** in the top bar brings it back.
 
 - **Save:** there is no Save button. Every change is saved on your computer automatically.
 - **Pictures, videos, your CV:** drag the file from a folder onto a dashed box (or click the box
@@ -92,11 +93,23 @@ will see it and updates a moment after you type. "Computer" and "Phone" switch t
   page, like Awards, Teaching, Talks or Skills. Each one gets its own tab. Choose whether it
   holds a list of lines (like Education) or paragraphs of text, and use **Move up** / **Move
   down** to place it on the page. **Remove this section** deletes it (with Undo).
-- **Arrange the page:** **Settings → Order of the parts on the page** moves any part, built-in
-  or your own, up or down.
-- **Not an academic?** In **Settings**, rename "Selected publications" to "Projects" (or anything
-  else). A part of the page with nothing in it is simply left off.
-- **Settings** also has the link color, your website address, and the GitHub connection.
+- **Change the look: the Design tab.**
+  - **Ready-made looks** (Classic, Modern, Elegant, Academic, Night) set several choices in one
+    click; everything stays changeable afterwards.
+  - **Layout:** *One page* (the classic style), *One page with a menu* (a menu bar at the top
+    that jumps to each part), *Separate pages* (the menu shows one part at a time), or
+    *Sidebar* (photo, name and menu in a column on the left). On phones the menu folds into a
+    **Menu** button with a drop-down list.
+  - **Colors:** the color of links and highlights (8 ready colors or any color), and a light,
+    dark or automatic background (automatic follows each visitor's device).
+  - **Fonts and sizes:** four font sets, smaller/normal/larger text, narrow/normal/wide page.
+  - **Photo:** square, rounded or circle; on the left or right; show or hide paper pictures.
+  - **Parts of the page:** rename any heading (e.g. "Selected publications" → "Projects"), hide a
+    part without deleting it, give it a shorter name in the menu, and move it up or down.
+  - **Footer and browser tab:** your own footer line, "Last updated" on or off, and the title in
+    the browser tab.
+  - **Back to the standard look** resets the design (with Undo); your text is untouched.
+- **Settings** has your website address, the GitHub connection and the phone-number rule.
 
 ### Publishing
 
@@ -163,11 +176,16 @@ How a change travels: the page edits the `site` object → `POST /api/content` �
 checks it and writes `_content/site.json` → `build.py` rewrites `index.html` → the preview
 reloads. Publish is `git add` of the website files, `commit`, `push`.
 
-- **Change the look of a site:** edit `style.css` in the website folder. `template/style.css` is
-  only the starting point for new sites.
-- **Change the page layout:** `site_editor/build.py`.
+- **Change the look of a site:** most people use the Design tab. Its choices are stored under
+  `"theme"` in `site.json`, and `site_editor/themes.py` turns them into a small `<style>` block
+  (and, for layouts with a menu, a small script) inside `index.html`, on top of the site's own
+  `style.css`. With every choice at its default nothing is added. For anything else, edit
+  `style.css` in the website folder; `template/style.css` is only the starting point for new sites.
+- **Change the page structure:** `site_editor/build.py` (one function per part; `build()` puts
+  them together for each layout).
 - **Sections people add** are stored in `site.json` under `"sections"` (each with `id`, `title`,
-  `layout` = `rows` or `text`, `items`, `paragraphs`), and `"order"` lists the parts top to bottom.
+  `layout` = `rows` or `text`, `items`, `paragraphs`), `"order"` lists the parts top to bottom,
+  `"hidden"` the parts not shown, and `"menu_labels"` shorter names for the menu.
   The editor side is `static/js/tabs/sections.js`; the page side is `render_custom()` in `build.py`.
 - **Add a built-in tab to the editor:** write `static/js/tabs/yours.js` exporting
   `{ id, label, anchor, render }` and add it to `static/js/tabs/index.js`. If it stores new

@@ -113,9 +113,11 @@ def readable_on(color, background, step):
 
 
 LIGHT = {'--bg': '#ffffff', '--text': '#1d1d1f', '--muted': '#5f6368', '--faint': '#b0b0b0', '--rule': '#e6e6e6',
-         '--heading': '#111111', '--media-bg': '#f2f2f2', '--nav-bg': 'rgba(255, 255, 255, 0.92)'}
+         '--heading': '#111111', '--media-bg': '#f2f2f2', '--nav-bg': 'rgba(255, 255, 255, 0.92)',
+         '--panel': '#ffffff', '--shadow': 'rgba(0, 0, 0, 0.12)'}
 DARK = {'--bg': '#131518', '--text': '#e4e6e9', '--muted': '#a5abb2', '--faint': '#61676e', '--rule': '#2b2f34',
-        '--heading': '#f5f6f7', '--media-bg': '#1f2226', '--nav-bg': 'rgba(19, 21, 24, 0.92)'}
+        '--heading': '#f5f6f7', '--media-bg': '#1f2226', '--nav-bg': 'rgba(19, 21, 24, 0.92)',
+        '--panel': '#1f2226', '--shadow': 'rgba(0, 0, 0, 0.55)'}
 DEFAULT_LINK, DEFAULT_HOVER = '#1667c4', '#d9480f'
 
 
@@ -125,9 +127,13 @@ def palette(t, dark):
         colors['--link'] = readable_on(t['accent'] or DEFAULT_LINK, colors['--bg'], '#ffffff')
         colors['--link-hover'] = '#ff9b5e'
     elif t['accent']:
-        colors['--link'] = readable_on(t['accent'], colors['--bg'], '#000000')
-        colors['--link-hover'] = mix(colors['--link'], '#000000', 0.3)
+        colors['--link'] = light_link(t['accent'])
     return colors
+
+
+def light_link(accent):
+    """The link color on a white page: the chosen color, darkened only if it would be hard to read."""
+    return readable_on(accent, '#ffffff', '#000000')
 
 
 def _vars(colors):
@@ -142,34 +148,56 @@ h1, h2, .pub h3 { color: var(--heading); }
 .pub-media { background: var(--media-bg); }
 '''
 
+# The light starter picture would glare on a dark page: show it in dark tones there.
+DARK_EXTRA = '.portrait[src$="placeholder-photo.jpg"] { filter: invert(1) hue-rotate(180deg) brightness(0.85); }'
+
+# Printing always gives every part, dark text on white paper, and no menus.
+PRINT_CSS = '''
+@media print {
+  :root { color-scheme: light; --bg: #fff; --text: #1d1d1f; --heading: #111; --muted: #5f6368; --faint: #b0b0b0;
+    --rule: #e6e6e6; --media-bg: #f2f2f2; --link: #1667c4; }
+  .site-nav, .side-nav, .nav-toggle { display: none !important; }
+  .page > .intro[hidden], .page > section[hidden] { display: revert !important; }
+  .sidebar { position: static; max-height: none; overflow: visible; }
+  .portrait { filter: none !important; }
+}
+'''
+
 NAV_CSS = '''
-.site-nav { position: sticky; top: 0; z-index: 20; background: var(--nav-bg); border-bottom: 1px solid var(--rule);
+.site-nav { position: sticky; top: 0; z-index: 20; background: var(--nav-bg, rgba(255, 255, 255, 0.92)); border-bottom: 1px solid var(--rule);
   -webkit-backdrop-filter: saturate(1.4) blur(8px); backdrop-filter: saturate(1.4) blur(8px); }
 .site-nav-inner { max-width: %(width)dpx; margin: 0 auto; padding: 0 32px; min-height: 58px; position: relative;
   display: flex; align-items: center; justify-content: space-between; gap: 12px 28px; }
-.site-name { font-family: var(--serif); font-weight: 600; font-size: 19px; color: var(--heading); white-space: nowrap; }
+.site-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--serif); font-weight: 600; font-size: 19px; color: var(--heading, #111); }
 .site-name:hover { color: var(--link); }
 .nav-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 24px; }
 .nav-links a { display: block; padding: 6px 0 4px; color: var(--muted); font-size: 15px; border-bottom: 2px solid transparent; }
-.nav-links a:hover, .nav-links a[aria-current] { color: var(--heading); border-bottom-color: var(--link); }
-.nav-toggle { display: none; align-items: center; gap: 8px; font: inherit; font-size: 15px; color: var(--heading);
+.nav-links a:hover, .nav-links a[aria-current] { color: var(--heading, #111); border-bottom-color: var(--link); }
+.nav-toggle { display: none; flex: none; align-items: center; gap: 8px; font: inherit; font-size: 15px; color: var(--heading, #111);
   background: none; border: 1px solid var(--rule); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
 .nav-toggle::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0;
   transform: translateY(-2px) rotate(45deg); transition: transform 0.15s; }
 .site-nav.open .nav-toggle::after { transform: translateY(2px) rotate(-135deg); }
-section, .intro { scroll-margin-top: 76px; }
+html { scroll-padding-top: calc(var(--nav-h, 58px) + 16px); }
 .page { padding-top: 44px; }
+/* The drop-down: on phones, and whenever the menu would not fit on one line (the script decides). */
+.site-nav.compact .nav-toggle { display: inline-flex; }
+.site-nav.compact nav { display: none; position: absolute; left: 0; right: 0; top: 100%%;
+  max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--panel, #fff); border-bottom: 1px solid var(--rule); box-shadow: 0 12px 24px var(--shadow, rgba(0, 0, 0, 0.12)); }
+.site-nav.compact.open nav { display: block; }
+.site-nav.compact .nav-links { flex-direction: column; flex-wrap: nowrap; gap: 0; padding: 4px 18px 12px;
+  max-width: %(width)dpx; margin: 0 auto; }
+.site-nav.compact .nav-links a { padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 16px; }
+.site-nav.compact .nav-links li:last-child a { border-bottom: 0; }
+.site-nav.compact .nav-links a[aria-current] { color: var(--link); }
 @media (max-width: 760px) {
   .site-nav-inner { padding: 0 18px; min-height: 54px; }
-  .js .nav-toggle { display: inline-flex; }
-  .js .site-nav nav { display: none; position: absolute; left: 0; right: 0; top: 100%%; background: var(--bg);
-    border-bottom: 1px solid var(--rule); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12); }
-  .js .site-nav.open nav { display: block; }
-  .js .nav-links { flex-direction: column; gap: 0; padding: 4px 18px 12px; }
-  .js .nav-links a { padding: 12px 0; border-bottom: 1px solid var(--rule); font-size: 16px; }
-  .js .nav-links li:last-child a { border-bottom: 0; }
-  .js .nav-links a[aria-current] { color: var(--link); }
   .page { padding-top: 24px; }
+  /* Without JavaScript the menu cannot fold up: let it scroll away instead of covering the page. */
+  html:not(.js) .site-nav { position: static; }
+  html:not(.js) .nav-links { justify-content: flex-start; gap: 2px 16px; }
 }
 '''
 
@@ -189,12 +217,21 @@ SIDEBAR_CSS = '''
 .sidebar .links span { display: none; }
 .side-nav { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .side-nav a { display: block; padding: 4px 0 4px 12px; margin-left: -12px; color: var(--muted); border-left: 2px solid transparent; }
-.side-nav a:hover, .side-nav a[aria-current] { color: var(--heading); border-left-color: var(--link); }
-.content > .about { margin-top: 0; }
-.content > .about h2 { margin-top: 0; }
+.side-nav a:hover, .side-nav a[aria-current] { color: var(--heading, #111); border-left-color: var(--link); }
+.content > :first-child { margin-top: 0; }
+.content > :first-child h2 { margin-top: 0; }
+.sidebar h1 { overflow-wrap: anywhere; hyphens: auto; }
+/* Papers get less room next to a sidebar: shrink the picture column first, then stack. */
+.content { container-type: inline-size; }
+@container (max-width: 700px) { .pub { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; } }
+@container (max-width: 560px) { .pub, .pub.no-media { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+@media (min-width: 861px) {
+  .sidebar { max-height: calc(100vh - 40px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
 @media (max-width: 860px) {
   .page.with-sidebar { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .sidebar { position: static; display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 22px; align-items: start; }
+  .sidebar.no-photo { display: block; }
   .sidebar .portrait { grid-row: span 3; margin: 0; }
   .sidebar h1 { font-size: 28px; }
   .side-nav { grid-column: 1 / -1; margin-top: 14px; }
@@ -205,36 +242,37 @@ SIDEBAR_CSS = '''
   .sidebar { grid-template-columns: 96px minmax(0, 1fr); }
   .sidebar .portrait { grid-row: span 2; }
   .sidebar .links { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; }
+  .sidebar h1 { font-size: 24px; }
 }
 '''
 
 
 def css(t):
-    """The extra CSS for these choices, or '' when everything is at its default."""
+    """The extra CSS for these choices, or '' when everything is at its default.
+
+    In light mode the site's own style.css keeps its colors; only a chosen link color is added,
+    exactly as the editor always did (so older sites look the same after an update).
+    """
     if is_default(t):
         return ''
     out = []
     if t['mode'] == 'dark':
         out.append(':root { color-scheme: dark; %s }' % _vars(palette(t, True)))
-    else:
-        out.append(':root { %s }' % _vars(palette(t, False)))
-        if t['mode'] == 'auto':
-            out.append(':root { color-scheme: light dark; }\n'
-                       '@media (prefers-color-scheme: dark) { :root { %s } }' % _vars(palette(t, True)))
-    out.append(BASE_CSS.strip())
+        out.append(BASE_CSS.strip())
+        out.append(DARK_EXTRA)
+    elif t['mode'] == 'auto':
+        out.append(':root { color-scheme: light dark; %s }\n'
+                   '@media (prefers-color-scheme: dark) { :root { %s }\n  %s }'
+                   % (_vars(palette(t, False)), _vars(palette(t, True)), DARK_EXTRA))
+        out.append(BASE_CSS.strip())
+    elif t['accent']:
+        out.append(':root { --link: %s; }' % light_link(t['accent']))
 
     font = FONTS[t['font']]
     if font[1]:
         out.append(':root { --sans: %s; --serif: %s; }' % (font[1], font[2]))
     if t['font'] == 'modern':
         out.append('h1, h2 { font-weight: 700; letter-spacing: -0.02em; }')
-
-    if t['size'] == 'small':
-        out.append('body { font-size: 15px; }\n@media (min-width: 641px) { h1 { font-size: 36px; } h2 { font-size: 22px; } }')
-    elif t['size'] == 'large':
-        out.append('body { font-size: 18px; }\n.pub h3 { font-size: 18px; }\n'
-                   '.news .date, .when, .section-note, .footer, .nav-links a { font-size: 16px; }\n'
-                   '@media (min-width: 641px) { h1 { font-size: 46px; } h2 { font-size: 28px; } }')
 
     width = WIDTHS[t['width']] + (120 if t['layout'] == 'sidebar' else 0)
     if t['width'] != 'normal' or t['layout'] == 'sidebar':
@@ -258,6 +296,17 @@ def css(t):
         out.append(PAGES_CSS.strip())
     if t['layout'] == 'sidebar':
         out.append(SIDEBAR_CSS.strip() % {'width': width})
+
+    # Sizes come after the layouts, so they win over the menu's own sizes.
+    if t['size'] == 'small':
+        out.append('body { font-size: 15px; }\n@media (min-width: 641px) { h1 { font-size: 36px; } h2 { font-size: 22px; } }')
+    elif t['size'] == 'large':
+        out.append('body { font-size: 18px; }\n.pub h3 { font-size: 18px; }\n'
+                   '.news .date, .when, .section-note, .footer, .site-nav .nav-links a, .side-nav a { font-size: 16px; }\n'
+                   '@media (min-width: 641px) { h1 { font-size: 46px; } h2 { font-size: 28px; } }')
+
+    if t['mode'] != 'light' or t['layout'] in MENU_LAYOUTS:
+        out.append(PRINT_CSS.strip())
     return '\n'.join(out)
 
 
@@ -268,11 +317,23 @@ NAV_SCRIPT = '''
   var nav = document.querySelector('.site-nav, .sidebar');
   if (!nav) return;
   var links = Array.prototype.slice.call(nav.querySelectorAll('nav a[href^="#"]'));
+  var list = nav.querySelector('.nav-links');
   var toggle = nav.querySelector('.nav-toggle');
   var pages = %(pages)s;
   var parts = Array.prototype.slice.call(document.querySelectorAll('.page > .intro, .page > section, .content > section'));
   var home = parts[0];
+  var root = document.documentElement;
 
+  // The menu bar: a drop-down on phones and whenever the links do not fit on one line.
+  function fit() {
+    if (!list) return;
+    nav.classList.remove('compact');
+    var first = list.querySelector('li');
+    var wraps = first && list.offsetHeight > first.offsetHeight * 1.5;
+    nav.classList.toggle('compact', window.innerWidth <= 760 || !!wraps);
+    if (!nav.classList.contains('compact')) close();
+    root.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+  }
   function close() {
     nav.classList.remove('open');
     if (toggle) toggle.setAttribute('aria-expanded', 'false');
@@ -283,10 +344,16 @@ NAV_SCRIPT = '''
       nav.classList.toggle('open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && nav.classList.contains('open')) { close(); toggle.focus(); }
+    });
     document.addEventListener('click', function (e) { if (!nav.contains(e.target)) close(); });
+    nav.addEventListener('focusout', function (e) { if (e.relatedTarget && !nav.contains(e.relatedTarget)) close(); });
   }
   links.forEach(function (a) { a.addEventListener('click', close); });
+  fit();
+  window.addEventListener('resize', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
 
   function mark(part) {
     var id = part.id || 'top';
@@ -302,6 +369,7 @@ NAV_SCRIPT = '''
 
   if (pages) {
     // One part at a time: the address (#news, #publications, ...) says which.
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
     var show = function (part, target) {
       parts.forEach(function (p) { p.hidden = p !== part; });
       mark(part);
@@ -309,19 +377,27 @@ NAV_SCRIPT = '''
       else window.scrollTo(0, 0);
     };
     var route = function () {
-      var id = decodeURIComponent(location.hash.slice(1));
+      var id = '';
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { id = ''; }
       var target = id && id !== 'top' ? document.getElementById(id) : null;
       show(partOf(target) || home, target);
     };
     window.addEventListener('hashchange', route);
+    window.addEventListener('load', route);
     route();
     window.siteShowPart = function (el) { var p = partOf(el); if (p) show(p, el); };
-  } else if ('IntersectionObserver' in window) {
-    // Underline the menu item of the part being read.
-    var seen = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) mark(e.target); });
-    }, { rootMargin: '-30%% 0px -60%% 0px' });
-    parts.forEach(function (p) { seen.observe(p); });
+  } else {
+    // Underline the menu item of the part being read (the last one once the page bottom is reached).
+    var spy = function () {
+      var line = (nav.classList.contains('site-nav') ? nav.offsetHeight : 0) + window.innerHeight * 0.25;
+      var current = parts[0];
+      if (window.innerHeight + window.scrollY >= root.scrollHeight - 2) current = parts[parts.length - 1];
+      else parts.forEach(function (p) { if (p.getBoundingClientRect().top <= line) current = p; });
+      if (current) mark(current);
+    };
+    window.addEventListener('scroll', spy, { passive: true });
+    window.addEventListener('resize', spy);
+    spy();
   }
 })();
 '''

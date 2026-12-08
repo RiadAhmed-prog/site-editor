@@ -143,7 +143,8 @@ class DesignTests(unittest.TestCase):
         self.assertIn('<a href="#publications">Papers</a>', nav)
         self.assertNotIn('experience', nav)                 # hidden: not in the menu ...
         self.assertNotIn('id="experience"', page)           # ... and not on the page
-        self.assertIn('IntersectionObserver', page)
+        self.assertIn('var spy = function', page)                  # underlines the part being read
+        self.assertIn('nav.classList.toggle(\'compact\'', page)    # drop-down when the menu would wrap
         self.assertIn("document.documentElement.classList.add('js')", page)
 
     def test_pages_layout_shows_one_part_at_a_time(self):
@@ -185,6 +186,51 @@ class DesignTests(unittest.TestCase):
             self.assertGreaterEqual(themes.contrast(themes.palette(t, True)['--link'], themes.DARK['--bg']), 4.5, accent)
             light = themes.theme_of({'theme': {'accent': accent}})
             self.assertGreaterEqual(themes.contrast(themes.palette(light, False)['--link'], themes.LIGHT['--bg']), 4.5, accent)
+
+    def test_light_links_stay_readable_and_old_sites_keep_their_color(self):
+        page = build.build(self.site(theme={'accent': '#ffd400'}), 'x')
+        from site_editor import themes
+        link = page.split('--link: ')[1].split(';')[0]
+        self.assertGreaterEqual(themes.contrast(link, '#ffffff'), 4.5)
+        # A color that reads well is used exactly, on one line, as older versions wrote it.
+        self.assertIn('\n  <style>:root { --link: #aa3300; }</style>\n', build.build(self.site(theme={'accent': '#aa3300'}), 'x'))
+
+    def test_print_and_dark_extras(self):
+        page = build.build(self.site(theme={'layout': 'pages', 'mode': 'dark'}), 'x')
+        self.assertIn('@media print', page)
+        self.assertIn('placeholder-photo.jpg"] { filter', page)
+        self.assertNotIn('@media print', build.build(self.site(theme={'font': 'modern'}), 'x'))
+
+    def test_sidebar_without_photo(self):
+        page = build.build(self.site(theme={'layout': 'sidebar'}, photo=''), 'x')
+        self.assertIn('<aside class="sidebar no-photo">', page)
+
+    def test_large_text_reaches_the_menu(self):
+        page = build.build(self.site(theme={'layout': 'menu', 'size': 'large'}), 'x')
+        self.assertLess(page.index('.nav-links a { display: block'), page.index('.site-nav .nav-links a, .side-nav a { font-size: 16px; }'))
+
+    def test_odd_hand_written_values_do_not_crash(self):
+        odd = self.site(order=5, hidden=[['x'], 'news'], menu_labels=['x'], footer=5, page_title=7,
+                        theme={'layout': 'menu'}, sections=[{'id': 5, 'title': 3, 'items': ['str', 4]},
+                                                            {'id': 'ok', 'title': 'Talks', 'items': 5, 'paragraphs': 7}])
+        page = build.build(odd, 'x')
+        self.assertNotIn('id="news"', page)
+        cleaned = content.clean_site(dict(odd, publications=[]))
+        self.assertEqual([sec['id'] for sec in cleaned['sections']], ['section', 'ok'])
+        self.assertEqual(cleaned['hidden'], ['news'])
+
+    def test_renamed_section_keeps_its_settings(self):
+        site = content.clean_site({'publications': [], 'sections': [{'id': 'Awards', 'title': 'Awards', 'items': [{'bold': 'x'}]},
+                                                                    {'id': 'intro', 'title': 'Talks', 'paragraphs': ['y']}],
+                                   'order': ['Awards', 'news'], 'hidden': ['Awards'], 'menu_labels': {'Awards': 'Prizes'}})
+        self.assertEqual([sec['id'] for sec in site['sections']], ['awards', 'intro-2'])
+        self.assertEqual(site['order'][0], 'awards')
+        self.assertEqual(site['hidden'], ['awards'])
+        self.assertEqual(site['menu_labels'], {'awards': 'Prizes'})
+
+    def test_line_with_blank_bold_part_still_shows(self):
+        page = build.build(self.site(sections=[{'id': 'a', 'title': 'Awards', 'items': [{'bold': ' ', 'rest': 'Best paper', 'when': '2024'}]}]), 'x')
+        self.assertIn('Best paper', page)
 
     def test_menu_text_is_escaped(self):
         page = build.build(self.site(theme={'layout': 'menu'}, menu_labels={'news': '<img src=x onerror=alert(1)>'}), 'x')
@@ -245,7 +291,8 @@ class ContentTests(unittest.TestCase):
         self.assertEqual(site['sections'][0]['layout'], 'rows')
         self.assertEqual(site['sections'][0]['items'], [{'bold': '1', 'rest': '', 'when': '', 'details': ''}])
         self.assertEqual(site['sections'][1]['paragraphs'], ['a'])
-        self.assertEqual(site['order'][:2], ['talks-posters', 'news'])
+        # 'talks-posters' named the third section, whose id had to become 'talks-posters-2'; the order follows it.
+        self.assertEqual(site['order'][:2], ['talks-posters-2', 'news'])
         # Nothing added and nothing moved: site.json stays as tidy as before.
         plain = content.clean_site({'publications': [], 'sections': [], 'order': ['news', 'publications']})
         self.assertNotIn('sections', plain)

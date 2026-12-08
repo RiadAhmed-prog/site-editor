@@ -75,9 +75,9 @@ function guide() {
 export function openHelp() {
   var d = $('#help-dialog');
   fill($('#help-body'), guide());
-  localStorage.setItem(SEEN, '1');
   if (!d.open) d.showModal();
   $('#help-body').scrollTop = 0;
+  try { localStorage.setItem(SEEN, '1'); } catch (e) { /* the browser keeps no site data: fine */ }
 }
 
 // The first time someone opens the editor (on this computer and browser), show the guide.

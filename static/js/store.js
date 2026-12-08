@@ -32,5 +32,12 @@ var LISTS = ['bio', 'links', 'news', 'publications', 'experience', 'education', 
 export function replaceSite(next) {
   Object.keys(site).forEach(function (k) { delete site[k]; });
   Object.assign(site, next || {});
-  LISTS.forEach(function (k) { site[k] = site[k] || []; });
+  LISTS.forEach(function (k) { if (!Array.isArray(site[k])) site[k] = []; });
+  site.sections.forEach(function (sec) {
+    if (!Array.isArray(sec.items)) sec.items = [];
+    if (!Array.isArray(sec.paragraphs)) sec.paragraphs = [];
+  });
+  if (site.order && !Array.isArray(site.order)) delete site.order;
+  if (site.hidden && !Array.isArray(site.hidden)) delete site.hidden;
+  if (site.menu_labels && (typeof site.menu_labels !== 'object' || Array.isArray(site.menu_labels))) delete site.menu_labels;
 }

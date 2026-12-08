@@ -155,15 +155,25 @@ def render_row(bold, rest, when, details=''):
     return out + '\n      </li>'
 
 
+# Ids a section the person adds can never take: the built-in parts, and "intro" (the introduction).
+RESERVED_IDS = tuple(HEADINGS) + ('intro', 'about', 'top')
+
+
+def text(value):
+    """A value from site.json as text ('' for anything that is not text)."""
+    return value if isinstance(value, str) else ''
+
+
 def section_order(site):
     """Ids of the parts of the page, top to bottom: the built-in ones, then the ones the person added.
 
     "order" in site.json can move any of them; anything it does not mention keeps its usual place.
     """
-    ids = list(HEADINGS) + [sec['id'] for sec in site.get('sections') or []
+    sections = site.get('sections') if isinstance(site.get('sections'), list) else []
+    ids = list(HEADINGS) + [sec['id'] for sec in sections
                             if isinstance(sec, dict) and isinstance(sec.get('id'), str) and sec['id']]
     out = []
-    for sid in site.get('order') or []:
+    for sid in site.get('order') if isinstance(site.get('order'), list) else []:
         if sid in ids and sid not in out:
             out.append(sid)
     return out + [sid for sid in ids if sid not in out]
@@ -171,13 +181,15 @@ def section_order(site):
 
 def render_custom(sec):
     """A part of the page the person added: a list of lines (like Education) or plain paragraphs."""
-    title = (sec.get('title') or '').strip()
+    title = text(sec.get('title')).strip()
     if sec.get('layout') == 'text':
         body = '\n'.join('    <p>\n      %s\n    </p>' % fmt(p)
-                         for p in sec.get('paragraphs') or [] if isinstance(p, str) and p.strip())
+                         for p in (sec.get('paragraphs') if isinstance(sec.get('paragraphs'), list) else [])
+                         if isinstance(p, str) and p.strip())
     else:
-        rows = '\n'.join(render_row(x.get('bold'), x.get('rest'), x.get('when'), x.get('details'))
-                         for x in sec.get('items') or [] if (x.get('bold') or x.get('rest') or '').strip())
+        items = [x for x in sec.get('items') if isinstance(x, dict)] if isinstance(sec.get('items'), list) else []
+        rows = '\n'.join(render_row(text(x.get('bold')), text(x.get('rest')), text(x.get('when')), text(x.get('details')))
+                         for x in items if text(x.get('bold')).strip() or text(x.get('rest')).strip())
         body = '    <ul class="rows">\n%s\n    </ul>' % rows if rows else ''
     if not (title and body):
         return ''
@@ -216,13 +228,13 @@ def section_blocks(site):
         blocks['education'] = ('  <section id="education">\n    <h2>%s</h2>\n    <ul class="rows">\n%s\n    </ul>\n  </section>'
                                % (heading(site, 'education'), edu))
 
-    for sec in site.get('sections') or []:
-        if isinstance(sec, dict) and sec.get('id'):
+    for sec in site.get('sections') if isinstance(site.get('sections'), list) else []:
+        if isinstance(sec, dict) and text(sec.get('id')):
             block = render_custom(sec)
             if block:
                 blocks[sec['id']] = block
 
-    hidden = set(site.get('hidden') or [])
+    hidden = {x for x in site.get('hidden') or [] if isinstance(x, str)} if isinstance(site.get('hidden'), list) else set()
     return [(sid, blocks[sid]) for sid in section_order(site) if sid in blocks and sid not in hidden]
 
 
@@ -239,9 +251,9 @@ def part_name(site, sid):
     if sid in HEADINGS:
         custom = (site.get('headings') or {}).get(sid)
         return plain(custom.strip() if isinstance(custom, str) and custom.strip() else HEADINGS[sid])
-    for sec in site.get('sections') or []:
+    for sec in site.get('sections') if isinstance(site.get('sections'), list) else []:
         if isinstance(sec, dict) and sec.get('id') == sid:
-            return plain((sec.get('title') or '').strip())
+            return plain(text(sec.get('title')).strip())
     return sid
 
 
@@ -250,7 +262,8 @@ def anchor(sid):
 
 
 def menu_items(site, t, parts, has_about=True):
-    home = part_name(site, 'intro') if (site.get('menu_labels') or {}).get('intro') else (
+    labels = site.get('menu_labels') if isinstance(site.get('menu_labels'), dict) else {}
+    home = part_name(site, 'intro') if text(labels.get('intro')).strip() else (
         'Home' if t['layout'] == 'pages' else 'About')
     items = [('#top' if t['layout'] != 'sidebar' else '#about', home)] if has_about else []
     return items + [('#' + anchor(sid), part_name(site, sid)) for sid, _ in parts]
@@ -263,7 +276,7 @@ def render_menu_list(items, cls, indent):
 
 def render_footer(site, t):
     parts = []
-    if (site.get('footer') or '').strip():
+    if text(site.get('footer')).strip():
         parts.append(fmt(site['footer']))
     if not t['hide_updated']:
         parts.append('Last updated %s.' % attr(site.get('updated', '')))
@@ -278,7 +291,7 @@ def build(site, build_id=None):
     desc = site.get('description', '')
     url = (site.get('site_url') or '').rstrip('/') + '/'
     photo = (site.get('photo') or '').strip()
-    title = (site.get('page_title') or '').strip() or name
+    title = text(site.get('page_title')).strip() or name
 
     bio = '\n'.join('      <p>\n        %s\n      </p>' % fmt(p) for p in site.get('bio', []) if p.strip())
     looking = (site.get('looking') or '').strip()
@@ -292,7 +305,8 @@ def build(site, build_id=None):
     portrait = ('\n    <img class="portrait" src="%s" width="480" height="480"\n         alt="%s">'
                 % (e(photo), e(site.get('photo_alt', name)))) if photo else ''
     style = themes.css(t)
-    style = '\n  <style>\n%s\n  </style>' % style if style else ''
+    if style:   # one short rule stays on one line, as older versions wrote it
+        style = ('\n  <style>%s</style>' if '\n' not in style else '\n  <style>\n%s\n  </style>') % style
     js = themes.script(t)
     js_flag = '\n  <script>document.documentElement.classList.add(\'js\')</script>' if js else ''
     js_body = '\n<script>\n%s\n</script>\n' % js if js else ''
@@ -305,7 +319,7 @@ def build(site, build_id=None):
         sidebar_photo = ('\n    <img class="portrait" src="%s" width="480" height="480"\n         alt="%s">'
                          % (e(photo), e(site.get('photo_alt', name)))) if photo else ''
         body = f'''<main class="page with-sidebar">
-  <aside class="sidebar">{sidebar_photo}
+  <aside class="sidebar{'' if photo else ' no-photo'}">{sidebar_photo}
     <h1>{e(name)}</h1>
     <p class="links">
       {links}

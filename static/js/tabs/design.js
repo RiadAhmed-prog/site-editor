@@ -41,7 +41,7 @@ var LAYOUTS = [
 
 // Ready-made looks: one click sets the choices in LOOK_KEYS at once (a key not listed goes back to
 // its default). Everything stays changeable afterwards.
-var LOOK_KEYS = ['layout', 'font', 'mode', 'photo_shape', 'accent'];
+var LOOK_KEYS = ['layout', 'font', 'mode', 'photo_shape', 'photo_side', 'size', 'width', 'accent'];
 var LOOKS = [
   ['Classic', 'Original style', {}],
   ['Modern', 'Menu bar, clean font, teal', { layout: 'menu', font: 'modern', photo_shape: 'rounded', accent: '#0f766e' }],
@@ -67,70 +67,154 @@ function theme() {
   return site.theme;
 }
 function get(key, dflt) { return (site.theme && site.theme[key]) || dflt; }
-function set(key, value) {
-  var t = theme();
-  if (value === '' || value === false || value === null) delete t[key]; else t[key] = value;
+
+// Make a change to the site, then offer to undo it. `keys` are the parts of the site it touches.
+export function undoable(keys, message, change) {
+  var before = JSON.stringify(keys.map(function (k) { return site[k]; }));
+  change();
   changed(true);
+  toast(message, 'Undo', function () {
+    JSON.parse(before).forEach(function (v, i) { if (v === undefined || v === null) delete site[keys[i]]; else site[keys[i]] = v; });
+    changed(true);
+  });
+}
+
+function set(key, value, message) {
+  undoable(['theme'], message, function () {
+    var t = theme();
+    if (value === '' || value === false || value === null) delete t[key]; else t[key] = value;
+  });
+}
+
+// Arrow keys move between the options of a group, like real radio buttons; Tab skips the group.
+function radios(group) {
+  var opts = Array.prototype.slice.call(group.querySelectorAll('[role=radio]'));
+  var chosen = opts.filter(function (o) { return o.getAttribute('aria-checked') === 'true'; })[0] || opts[0];
+  opts.forEach(function (o) { o.tabIndex = o === chosen ? 0 : -1; });
+  group.addEventListener('keydown', function (e) {
+    var d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    var i = opts.indexOf(document.activeElement);
+    if (!d || i === -1) return;
+    e.preventDefault();
+    var next = opts[(i + d + opts.length) % opts.length];
+    next.focus();   // focus first: the redraw keeps the focus on the newly chosen option
+    next.click();
+  });
+  return group;
 }
 function hasMenu() { return ['menu', 'pages', 'sidebar'].indexOf(get('layout', 'classic')) !== -1; }
 
 // A row of buttons where one is chosen.
 function choice(key, options, dflt, label) {
   var now = get(key, dflt);
-  return h('div', { class: 'seg-choice', role: 'radiogroup', 'aria-label': label || key }, options.map(function (o) {
+  return radios(h('div', { class: 'seg-choice', role: 'radiogroup', 'aria-label': label || key }, options.map(function (o) {
     return h('button', { type: 'button', role: 'radio', class: now === o[0] ? 'on' : null, 'aria-checked': now === o[0] ? 'true' : 'false',
-      title: o[2] || null, text: o[1], onclick: function () { set(key, o[0] === dflt ? '' : o[0]); } });
-  }));
+      'data-focus': key + '-' + o[0], title: o[2] || null, text: o[1], onclick: function () {
+        if (now !== o[0]) set(key, o[0] === dflt ? '' : o[0], label + ': ' + o[1] + '.');
+      } });
+  })));
 }
 
 function layoutCards() {
   var now = get('layout', 'classic');
-  return h('div', { class: 'layout-cards', role: 'radiogroup', 'aria-label': 'Layout' }, LAYOUTS.map(function (l) {
+  return radios(h('div', { class: 'layout-cards', role: 'radiogroup', 'aria-label': 'Layout' }, LAYOUTS.map(function (l) {
     var pic = h('div', { class: 'layout-pic' });
     pic.innerHTML = '<svg viewBox="0 0 100 66" aria-hidden="true"><rect width="100" height="66" fill="#fff"/>' + DRAWINGS[l[0]] + '</svg>';
     return h('button', { type: 'button', role: 'radio', class: 'layout-card' + (now === l[0] ? ' on' : ''), 'aria-checked': now === l[0] ? 'true' : 'false',
-      onclick: function () { set('layout', l[0] === 'classic' ? '' : l[0]); } },
+      'data-focus': 'layout-' + l[0], onclick: function () {
+        if (now !== l[0]) set('layout', l[0] === 'classic' ? '' : l[0], 'Layout: ' + l[1] + '.');
+      } },
       pic, h('strong', { text: l[1] }), h('span', { text: l[2] }));
-  }));
+  })));
+}
+
+function isLook(l) {
+  return LOOK_KEYS.every(function (k) { return (get(k, '') || '') === (l[2][k] || ''); });
 }
 
 function looks() {
   return h('div', { class: 'looks' }, LOOKS.map(function (l) {
-    return h('button', { type: 'button', class: 'look', onclick: function () {
-      var before = JSON.stringify(site.theme || {});
-      var t = theme();
-      LOOK_KEYS.forEach(function (k) { if (l[2][k]) t[k] = l[2][k]; else delete t[k]; });
-      changed(true);
-      toast('"' + l[0] + '" look applied. Change any detail below.', 'Undo', function () { site.theme = JSON.parse(before); changed(true); });
-    } }, h('span', { class: 'look-dot', style: 'background:' + (l[2].accent || DEFAULT_ACCENT) + (l[2].mode === 'dark' ? ';box-shadow:inset 0 0 0 5px #131518' : '') }),
+    var on = isLook(l);
+    return h('button', { type: 'button', class: 'look' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-focus': 'look-' + l[0],
+      onclick: function () {
+        undoable(['theme'], '"' + l[0] + '" look applied. Change any detail below.', function () {
+          var t = theme();
+          LOOK_KEYS.forEach(function (k) { if (l[2][k]) t[k] = l[2][k]; else delete t[k]; });
+        });
+      } }, h('span', { class: 'look-dot', style: 'background:' + (l[2].accent || DEFAULT_ACCENT) + (l[2].mode === 'dark' ? ';box-shadow:inset 0 0 0 5px #131518' : '') }),
       h('strong', { text: l[0] }), h('span', { text: l[1] }));
   }));
 }
 
+// Contrast against white, as in site_editor/themes.py: below 4.5 the website darkens the color a little.
+function luminance(hex) {
+  var c = hex.replace('#', '');
+  if (c.length === 3) c = c.replace(/./g, '$&$&');
+  return [0, 2, 4].map(function (i) {
+    var v = parseInt(c.substr(i, 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }).reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+}
+function tooLight(hex) { return hex && 1.05 / (luminance(hex) + 0.05) < 4.5; }
+
 function colorPicker() {
   var now = (get('accent', '') || '').toLowerCase();
-  var custom = h('input', { type: 'color', value: now || DEFAULT_ACCENT, 'aria-label': 'Any color', title: 'Pick any color',
-    oninput: function () { theme().accent = custom.value; changed(); markSwatches(custom.value); },
-    onchange: function () { changed(true); } });
+  if (now === DEFAULT_ACCENT) now = '';
+  var before = null;
+  var customLabel = h('span', {});
+  var customBox = h('label', { class: 'swatch-custom', title: 'Pick any color' });
+  var custom = h('input', { type: 'color', value: now || DEFAULT_ACCENT, 'aria-label': 'Pick any color', 'data-focus': 'color-any',
+    oninput: function () {
+      if (before === null) before = JSON.stringify(site.theme || null);
+      var value = custom.value.toLowerCase();
+      if (value === DEFAULT_ACCENT) delete theme().accent; else theme().accent = value;
+      changed();
+      mark(value === DEFAULT_ACCENT ? '' : value);
+    },
+    onchange: function () {
+      var saved = before;
+      before = null;
+      changed(true);
+      toast('Link color changed.', 'Undo', function () { site.theme = JSON.parse(saved); if (!site.theme) delete site.theme; changed(true); });
+    } });
   var swatches = COLORS.map(function (c) {
-    return h('button', { type: 'button', class: 'swatch', 'data-color': c[0], title: c[1], 'aria-label': c[1],
-      style: 'background:' + (c[2] || c[0]), onclick: function () { set('accent', c[0]); } });
+    return h('button', { type: 'button', class: 'swatch', 'data-color': c[0], 'data-focus': 'color-' + (c[0] || 'standard'), title: c[1],
+      'aria-label': c[1], style: 'background:' + (c[2] || c[0]), onclick: function () {
+        if ((get('accent', '') || '') !== c[0]) set('accent', c[0], 'Link color: ' + c[1] + '.');
+      } });
   });
-  function markSwatches(value) {
-    swatches.forEach(function (s) { s.classList.toggle('on', s.dataset.color === value); });
+  function mark(value) {
+    var known = false;
+    swatches.forEach(function (s) {
+      var on = s.dataset.color === value;
+      known = known || on;
+      s.classList.toggle('on', on);
+      s.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    customBox.classList.toggle('on', !known);
+    customLabel.textContent = known ? 'Any color…' : 'Your color ' + value;
+    note.hidden = !(tooLight(value) && get('mode', 'light') !== 'dark');
   }
-  markSwatches(now);
-  return h('div', { class: 'swatches' }, swatches, h('label', { class: 'swatch-custom', title: 'Pick any color' }, custom, 'Any color…'));
+  var note = h('p', { class: 'help', text: 'This color is light, so on a white page links use a slightly darker shade of it to stay easy to read.' });
+  mark(now);
+  return [h('div', { class: 'swatches' }, swatches, append(customBox, custom, customLabel)), note];
+}
+
+function append(el) {
+  for (var i = 1; i < arguments.length; i++) el.append(arguments[i]);
+  return el;
 }
 
 function fontCards() {
   var now = get('font', 'classic');
-  return h('div', { class: 'font-cards', role: 'radiogroup', 'aria-label': 'Fonts' }, FONTS.map(function (f) {
+  return radios(h('div', { class: 'font-cards', role: 'radiogroup', 'aria-label': 'Fonts' }, FONTS.map(function (f) {
     return h('button', { type: 'button', role: 'radio', class: 'font-card' + (now === f[0] ? ' on' : ''), 'aria-checked': now === f[0] ? 'true' : 'false',
-      onclick: function () { set('font', f[0] === 'classic' ? '' : f[0]); } },
+      'data-focus': 'font-' + f[0], onclick: function () {
+        if (now !== f[0]) set('font', f[0] === 'classic' ? '' : f[0], 'Fonts: ' + f[1] + '.');
+      } },
       h('span', { class: 'font-sample', style: 'font-family:' + f[4], text: 'Aa' }),
       h('strong', { text: f[1] }), h('span', { text: f[2] }));
-  }));
+  })));
 }
 
 // Every part of the page: its heading, whether it shows, its menu name, and its place.
@@ -143,7 +227,8 @@ function partsEditor() {
 
   function labelBox(id, placeholder) {
     var box = h('input', { type: 'text', class: 'menu-label', value: labels[id] || '', placeholder: placeholder,
-      'aria-label': 'Name in the menu', title: 'A shorter name for the menu (optional)',
+      'aria-label': 'Shorter name in the menu for ' + (id === 'intro' ? 'the introduction' : partName(id)),
+      title: 'A shorter name for the menu (optional)',
       oninput: function () {
         site.menu_labels = site.menu_labels || {};
         if (box.value.trim()) site.menu_labels[id] = box.value; else delete site.menu_labels[id];
@@ -155,24 +240,46 @@ function partsEditor() {
   var rows = order.map(function (id, i) {
     var sec = (site.sections || []).filter(function (s) { return s.id === id; })[0];
     var built = BUILT_IN.filter(function (b) { return b[0] === id; })[0];
-    var name = sec ? textInput(sec, 'title', { placeholder: 'Name of this section', onInput: function (v) {
-      var b = document.querySelector('.tabs button[data-tab="' + tabId(sec) + '"]');
-      if (b) b.textContent = v.trim() || 'New section';
-    } }) : textInput(site.headings, id, { placeholder: built[1] });
+    var menuBox = menu ? labelBox(id, 'Menu name: ' + partName(id)) : null;
+    function renamed(v) {
+      if (menuBox) menuBox.placeholder = 'Menu name: ' + (v.trim() || (built ? built[1] : 'New section'));
+      if (sec) {
+        var b = document.querySelector('.tabs button[data-tab="' + tabId(sec) + '"]');
+        if (b) b.textContent = v.trim() || 'New section';
+      }
+    }
+    var name;
+    if (sec) {
+      name = textInput(sec, 'title', { placeholder: 'Name of this section', onInput: renamed });
+    } else {
+      // A built-in heading shows its real text; typing the standard name again (or nothing) restores it.
+      name = h('input', { type: 'text', value: (site.headings[id] || '').trim() || built[1], placeholder: built[1], oninput: function () {
+        var v = name.value.trim();
+        if (!v || v === built[1]) delete site.headings[id]; else site.headings[id] = name.value;
+        renamed(name.value);
+        changed();
+      } });
+    }
     name.setAttribute('aria-label', 'Heading of part ' + (i + 1));
-    var show = h('input', { type: 'checkbox', checked: hidden.indexOf(id) === -1, onchange: function () {
-      var list = (site.hidden || []).filter(function (x) { return x !== id; });
-      if (!show.checked) list.push(id);
-      if (list.length) site.hidden = list; else delete site.hidden;
-      changed(true);
-    } });
+    var label = partName(id);
+    var show = h('input', { type: 'checkbox', checked: hidden.indexOf(id) === -1, 'data-focus': 'show-' + id,
+      'aria-label': 'Show "' + label + '" on the website', onchange: function () {
+        var on = show.checked;
+        undoable(['hidden'], '"' + label + '" ' + (on ? 'is shown again.' : 'is now hidden on your website.'), function () {
+          var list = (site.hidden || []).filter(function (x) { return x !== id; });
+          if (!on) list.push(id);
+          if (list.length) site.hidden = list; else delete site.hidden;
+        });
+      } });
     return h('div', { class: 'part-row' + (show.checked ? '' : ' off') },
       h('span', { class: 'order-num', text: String(i + 1) }),
-      h('div', { class: 'part-names' }, name, menu ? labelBox(id, 'Menu name: ' + partName(id)) : null),
+      h('div', { class: 'part-names' }, name, menuBox),
       h('label', { class: 'part-show', title: 'Show this part on the website' }, show, 'Show'),
-      h('div', { class: 'item-tools' },
-        h('button', { type: 'button', text: '↑', title: 'Move up', 'aria-label': 'Move up', disabled: i === 0, onclick: function () { movePart(id, -1); } }),
-        h('button', { type: 'button', text: '↓', title: 'Move down', 'aria-label': 'Move down', disabled: i === order.length - 1, onclick: function () { movePart(id, 1); } })));
+      h('div', { class: 'move-tools' },
+        h('button', { type: 'button', text: '↑', title: 'Move up', 'aria-label': 'Move "' + label + '" up', 'data-focus': 'up-' + id,
+          disabled: i === 0, onclick: function () { movePart(id, -1); } }),
+        h('button', { type: 'button', text: '↓', title: 'Move down', 'aria-label': 'Move "' + label + '" down', 'data-focus': 'down-' + id,
+          disabled: i === order.length - 1, onclick: function () { movePart(id, 1); } })));
   });
 
   var intro = h('div', { class: 'part-row fixed' },
@@ -186,7 +293,7 @@ function renderDesign() {
   var layout = get('layout', 'classic');
   return h('div', {},
     h('h2', { text: 'Design' }),
-    h('p', { class: 'intro-note', text: 'How your website looks. Every change shows in the preview right away; try things freely, the Undo in each message puts it back.' }),
+    h('p', { class: 'intro-note', text: 'How your website looks. Every change shows in the preview right away. Try things freely: each change has an Undo in the message at the bottom.' }),
 
     h('h3', { text: 'Ready-made looks' }),
     h('p', { class: 'help muted', text: 'A quick start: one click sets the layout, font and colors together. You can still change each detail below.' }),
@@ -217,7 +324,9 @@ function renderDesign() {
       layout === 'sidebar' ? null : h('div', { class: 'field' }, h('div', { class: 'label', text: 'Side' }),
         choice('photo_side', [['left', 'Left'], ['right', 'Right']], 'right', 'Photo side'))),
     h('label', { class: 'check' },
-      h('input', { type: 'checkbox', checked: !get('hide_paper_media', false), onchange: function (e) { set('hide_paper_media', !e.target.checked); } }),
+      h('input', { type: 'checkbox', checked: !get('hide_paper_media', false), 'data-focus': 'paper-media', onchange: function (e) {
+        set('hide_paper_media', !e.target.checked, e.target.checked ? 'Paper pictures are shown.' : 'Paper pictures are hidden.');
+      } }),
       'Show pictures and videos next to papers'),
 
     h('h3', { text: 'Parts of the page' }),
@@ -225,23 +334,23 @@ function renderDesign() {
       hasMenu() ? 'The small box under each name is an optional shorter name for the menu. ' : '',
       'To add a part, press ', h('b', { text: '+ New section' }), ' in the row of tabs.'),
     partsEditor(),
+    h('p', { class: 'help muted', text: 'A hidden part is left off the page, but its text stays in your website\'s files, which anyone can open. Delete private things instead of hiding them.' }),
 
     h('h3', { text: 'Bottom of the page and browser tab' }),
     richField('Footer text (optional)', site, 'footer', 'For example: © 2026 Your Name, or a line about how to reach you.', { rows: 1 }),
     h('label', { class: 'check' },
-      h('input', { type: 'checkbox', checked: !get('hide_updated', false), onchange: function (e) { set('hide_updated', !e.target.checked); } }),
+      h('input', { type: 'checkbox', checked: !get('hide_updated', false), 'data-focus': 'updated', onchange: function (e) {
+        set('hide_updated', !e.target.checked, e.target.checked ? '"Last updated" is shown.' : '"Last updated" is hidden.');
+      } }),
       'Show "Last updated" with the month at the bottom'),
     field('Title in the browser tab (optional)', textInput(site, 'page_title', { placeholder: site.name || 'Your name' }),
       'What shows on the browser tab and in search results. Leave empty to use your name.'),
 
     h('div', { class: 'danger-zone' },
       h('button', { type: 'button', class: 'btn', text: 'Back to the standard look', onclick: function () {
-        var before = site.theme;
-        delete site.theme;
-        changed(true);
-        toast('Standard look restored. Your text, order and headings are unchanged.', 'Undo', function () { site.theme = before; changed(true); });
+        undoable(['theme'], 'Standard look restored. Your text, headings, order and footer are unchanged.', function () { delete site.theme; });
       } }),
-      h('span', { class: 'help', text: ' Resets layout, colors, fonts and sizes. Your text stays.' })));
+      h('span', { class: 'help', text: ' Resets the layout, colors, fonts, sizes, photo and display options. Your text, headings, order and footer stay.' })));
 }
 
 export default { id: 'design', label: 'Design', anchor: '.intro', render: renderDesign };

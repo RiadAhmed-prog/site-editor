@@ -150,21 +150,28 @@ def clean_site(site):
     return site
 
 
+def as_list(value):
+    return value if isinstance(value, list) else []
+
+
 def clean_sections(site):
     """Parts of the page the person added. Each keeps both its list and its paragraphs, so switching
     between the two layouts never loses what was typed."""
-    used, sections = set(build.HEADINGS), []
+    used, sections, renamed = set(build.RESERVED_IDS), [], {}
     for sec in site.get('sections') if isinstance(site.get('sections'), list) else []:
         if not isinstance(sec, dict):
             continue
-        sid = re.sub(r'[^a-z0-9-]+', '-', str(sec.get('id') or '').lower()).strip('-')[:40] or 'section'
+        old = sec.get('id') if isinstance(sec.get('id'), str) else ''
+        sid = re.sub(r'[^a-z0-9-]+', '-', old.lower())[:40].strip('-') or 'section'
         base, n = sid, 2
         while sid in used:
             sid, n = '%s-%d' % (base, n), n + 1
         used.add(sid)
+        if old and old != sid:
+            renamed.setdefault(old, sid)   # with two equal ids, settings follow the first
         items = [{k: str(x.get(k) or '') for k in ('bold', 'rest', 'when', 'details')}
-                 for x in sec.get('items') or [] if isinstance(x, dict)]
-        paragraphs = [p for p in sec.get('paragraphs') or [] if isinstance(p, str)]
+                 for x in as_list(sec.get('items')) if isinstance(x, dict)]
+        paragraphs = [p for p in as_list(sec.get('paragraphs')) if isinstance(p, str)]
         sections.append({'id': sid, 'title': str(sec.get('title') or ''),
                          'layout': 'text' if sec.get('layout') == 'text' else 'rows',
                          'items': items, 'paragraphs': paragraphs})
@@ -172,6 +179,11 @@ def clean_sections(site):
         site['sections'] = sections
     else:
         site.pop('sections', None)
+    # Settings that name a part by its id follow it when the id had to change.
+    site['order'] = [renamed.get(x, x) for x in as_list(site.get('order')) if isinstance(x, str)]
+    site['hidden'] = [renamed.get(x, x) for x in as_list(site.get('hidden')) if isinstance(x, str)]
+    if isinstance(site.get('menu_labels'), dict):
+        site['menu_labels'] = {renamed.get(k, k): v for k, v in site['menu_labels'].items() if isinstance(k, str)}
     order = build.section_order(site)
     default = list(build.HEADINGS) + [sec['id'] for sec in sections]
     if order == default:

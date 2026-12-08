@@ -1,5 +1,5 @@
 // Saving: every change is written to this computer a moment after you stop typing.
-import { $ } from './dom.js';
+import { $, h, fill } from './dom.js';
 import { postJSON } from './api.js';
 import { site, state, openPapers, hooks } from './store.js';
 import { refreshPreview } from './preview.js';
@@ -53,6 +53,16 @@ export function flushSave() {
 // The server fills in a few things (paper short names, mailto: links, the date).
 export function adoptServerFields(server) {
   site.updated = server.updated;
+  var theirs = server.sections || [];
+  var renamed = site.sections.length === theirs.length && site.sections.some(function (sec, i) { return sec.id !== theirs[i].id; });
+  if (renamed) {
+    site.sections.forEach(function (sec, i) {
+      if (state.tab === 'sec-' + sec.id) state.tab = 'sec-' + theirs[i].id;
+      sec.id = theirs[i].id;
+    });
+    ['order', 'hidden', 'menu_labels'].forEach(function (k) { if (server[k]) site[k] = server[k]; else delete site[k]; });
+    hooks.renderPanel();
+  }
   (server.publications || []).forEach(function (p, i) {
     var mine = site.publications[i];
     // A new paper's short name follows its title until the paper is closed.
@@ -69,8 +79,10 @@ export function renderStatus() {
   var s = state.status || { changes: [] };
   var n = s.changes.length;
   var pending = $('#pending');
-  pending.textContent = n ? n + (n === 1 ? ' change is' : ' changes are') + ' not on your website yet'
-                          : 'Your website is up to date';
+  // The long text, with a shorter one that narrow windows show instead (see editor.css).
+  fill(pending, n ? [h('span', { class: 'long', text: n + (n === 1 ? ' change is' : ' changes are') + ' not on your website yet' }),
+                     h('span', { class: 'short', text: n + ' unpublished' })]
+                  : [h('span', { class: 'long', text: 'Your website is up to date' }), h('span', { class: 'short', text: 'Up to date' })]);
   pending.classList.toggle('has', n > 0);
   $('#discard-btn').hidden = n === 0;
   if (s.site_url) $('#live-btn').href = s.site_url;

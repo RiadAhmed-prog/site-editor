@@ -125,6 +125,7 @@ export function discardChanges() {
     'This puts the editor back to what is on your website now. Changes since your last Publish will be lost.',
     'Undo changes').then(function (yes) {
     if (!yes) return;
+    $('#toast').hidden = true;   // an old "Undo" must not act on the restored version
     clearTimeout(state.timer);
     state.timer = null;
     postJSON('/api/discard').then(function (r) {
