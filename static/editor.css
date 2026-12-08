@@ -443,3 +443,21 @@ body.needs-setup .top-actions { visibility: hidden; }
 @media (max-width: 820px) {
   .grid-half, .fact { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- sections the person adds ---------- */
+.tabs .add-tab {
+  margin: 4px 6px 6px;
+  padding: 3px 10px;
+  border: 1px dashed var(--blue);
+  border-radius: 6px;
+  color: var(--blue);
+  background: #fff;
+}
+.tabs .add-tab:hover { background: var(--blue-soft); }
+.tabs .custom-tab { font-style: italic; }
+.danger-zone { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+.danger-zone .btn:hover { color: var(--red); border-color: var(--red); }
+.order-list { gap: 6px; }
+.order-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.order-row .item-title { flex: 1; }
+.order-num { color: var(--muted); font-size: 13px; width: 16px; text-align: right; }

@@ -88,6 +88,12 @@ will see it and updates a moment after you type. "Computer" and "Phone" switch t
   each item. Removed something by mistake? Press **Undo** in the black message at the bottom.
 - **Bold, italic, links:** select words and press **Bold**, **Italic** or **Link**. To change or
   remove a link, click on it and press **Link**.
+- **Add your own sections:** press **+ New section** in the row of tabs to add a part to your
+  page, like Awards, Teaching, Talks or Skills. Each one gets its own tab. Choose whether it
+  holds a list of lines (like Education) or paragraphs of text, and use **Move up** / **Move
+  down** to place it on the page. **Remove this section** deletes it (with Undo).
+- **Arrange the page:** **Settings → Order of the parts on the page** moves any part, built-in
+  or your own, up or down.
 - **Not an academic?** In **Settings**, rename "Selected publications" to "Projects" (or anything
   else). A part of the page with nothing in it is simply left off.
 - **Settings** also has the link color, your website address, and the GitHub connection.
@@ -160,7 +166,10 @@ reloads. Publish is `git add` of the website files, `commit`, `push`.
 - **Change the look of a site:** edit `style.css` in the website folder. `template/style.css` is
   only the starting point for new sites.
 - **Change the page layout:** `site_editor/build.py`.
-- **Add a tab to the editor:** write `static/js/tabs/yours.js` exporting
+- **Sections people add** are stored in `site.json` under `"sections"` (each with `id`, `title`,
+  `layout` = `rows` or `text`, `items`, `paragraphs`), and `"order"` lists the parts top to bottom.
+  The editor side is `static/js/tabs/sections.js`; the page side is `render_custom()` in `build.py`.
+- **Add a built-in tab to the editor:** write `static/js/tabs/yours.js` exporting
   `{ id, label, anchor, render }` and add it to `static/js/tabs/index.js`. If it stores new
   fields in `site.json`, render them in `build.py`.
 - **Text syntax** stored in `site.json` (the editor hides it): `**bold**`, `*italic*`,

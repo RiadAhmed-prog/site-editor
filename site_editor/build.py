@@ -153,15 +153,44 @@ def render_row(bold, rest, when, details=''):
     return out + '\n      </li>'
 
 
-def render_sections(site):
-    """One block per part of the page. A part with nothing in it is left out."""
+def section_order(site):
+    """Ids of the parts of the page, top to bottom: the built-in ones, then the ones the person added.
+
+    "order" in site.json can move any of them; anything it does not mention keeps its usual place.
+    """
+    ids = list(HEADINGS) + [sec['id'] for sec in site.get('sections') or []
+                            if isinstance(sec, dict) and isinstance(sec.get('id'), str) and sec['id']]
     out = []
+    for sid in site.get('order') or []:
+        if sid in ids and sid not in out:
+            out.append(sid)
+    return out + [sid for sid in ids if sid not in out]
+
+
+def render_custom(sec):
+    """A part of the page the person added: a list of lines (like Education) or plain paragraphs."""
+    title = (sec.get('title') or '').strip()
+    if sec.get('layout') == 'text':
+        body = '\n'.join('    <p>\n      %s\n    </p>' % fmt(p)
+                         for p in sec.get('paragraphs') or [] if isinstance(p, str) and p.strip())
+    else:
+        rows = '\n'.join(render_row(x.get('bold'), x.get('rest'), x.get('when'), x.get('details'))
+                         for x in sec.get('items') or [] if (x.get('bold') or x.get('rest') or '').strip())
+        body = '    <ul class="rows">\n%s\n    </ul>' % rows if rows else ''
+    if not (title and body):
+        return ''
+    return '  <section id="s-%s" class="custom">\n    <h2>%s</h2>\n%s\n  </section>' % (attr(sec['id']), fmt(title), body)
+
+
+def render_sections(site):
+    """One block per part of the page, in the chosen order. A part with nothing in it is left out."""
+    blocks = {}
 
     news = '\n'.join('      <li><span class="date">%s</span><span>%s</span></li>' % (fmt(n.get('date')), fmt(n.get('text')))
                      for n in site.get('news', []) if (n.get('text') or '').strip())
     if news:
-        out.append('  <section id="news">\n    <h2>%s</h2>\n    <ul class="news">\n%s\n    </ul>\n  </section>'
-                   % (heading(site, 'news'), news))
+        blocks['news'] = ('  <section id="news">\n    <h2>%s</h2>\n    <ul class="news">\n%s\n    </ul>\n  </section>'
+                          % (heading(site, 'news'), news))
 
     pubs = '\n\n'.join(render_pub(p) for p in site.get('publications', []) if (p.get('title') or '').strip())
     current = (site.get('current_work') or '').strip()
@@ -169,22 +198,28 @@ def render_sections(site):
     note = (site.get('publications_note') or '').strip()
     note_html = ('\n    <p class="section-note">%s</p>' % fmt(note)) if note else ''
     if pubs or current:
-        out.append('  <section id="publications">\n    <h2>%s</h2>%s\n\n%s%s\n  </section>'
-                   % (heading(site, 'publications'), note_html, pubs, current_html))
+        blocks['publications'] = ('  <section id="publications">\n    <h2>%s</h2>%s\n\n%s%s\n  </section>'
+                                  % (heading(site, 'publications'), note_html, pubs, current_html))
 
     exp = '\n'.join(render_row(x.get('role'), x.get('place'), x.get('when'), x.get('details'))
                     for x in site.get('experience', []) if (x.get('role') or x.get('place') or '').strip())
     if exp:
-        out.append('  <section id="experience">\n    <h2>%s</h2>\n    <ul class="rows">\n%s\n    </ul>\n  </section>'
-                   % (heading(site, 'experience'), exp))
+        blocks['experience'] = ('  <section id="experience">\n    <h2>%s</h2>\n    <ul class="rows">\n%s\n    </ul>\n  </section>'
+                                % (heading(site, 'experience'), exp))
 
     edu = '\n'.join(render_row(x.get('bold'), x.get('rest'), x.get('when'))
                     for x in site.get('education', []) if (x.get('bold') or x.get('rest') or '').strip())
     if edu:
-        out.append('  <section id="education">\n    <h2>%s</h2>\n    <ul class="rows">\n%s\n    </ul>\n  </section>'
-                   % (heading(site, 'education'), edu))
+        blocks['education'] = ('  <section id="education">\n    <h2>%s</h2>\n    <ul class="rows">\n%s\n    </ul>\n  </section>'
+                               % (heading(site, 'education'), edu))
 
-    return ''.join(block + '\n\n' for block in out)
+    for sec in site.get('sections') or []:
+        if isinstance(sec, dict) and sec.get('id'):
+            block = render_custom(sec)
+            if block:
+                blocks[sec['id']] = block
+
+    return ''.join(blocks[sid] + '\n\n' for sid in section_order(site) if sid in blocks)
 
 
 def build(site, build_id=None):

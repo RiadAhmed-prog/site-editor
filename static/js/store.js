@@ -27,7 +27,7 @@ export var hooks = {
   boot: function () {}
 };
 
-var LISTS = ['bio', 'links', 'news', 'publications', 'experience', 'education'];
+var LISTS = ['bio', 'links', 'news', 'publications', 'experience', 'education', 'sections'];
 
 export function replaceSite(next) {
   Object.keys(site).forEach(function (k) { delete site[k]; });

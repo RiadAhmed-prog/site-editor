@@ -5,6 +5,7 @@ import { postJSON, signInHint } from '../api.js';
 import { changed } from '../save.js';
 import { field, textInput } from '../fields.js';
 import { showSetup } from '../setup.js';
+import { orderEditor } from './sections.js';
 
 var HEADINGS = [
   ['news', 'News'],
@@ -89,6 +90,9 @@ function renderSettings() {
     h('div', { class: 'grid-half' }, HEADINGS.map(function (row) {
       return field(row[1], textInput(site.headings, row[0], { placeholder: row[1] }));
     })),
+    h('h3', { text: 'Order of the parts on the page' }),
+    h('p', { class: 'help muted', text: 'Your introduction always comes first. To add a new part, like Awards or Teaching, press "+ New section" in the row of tabs.' }),
+    orderEditor(),
     h('h3', { text: 'Link color' }),
     h('div', { class: 'inline' },
       color,

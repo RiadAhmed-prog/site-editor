@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { state, hooks, replaceSite } from './store.js';
 import { save, setSaveState, renderStatus } from './save.js';
 import { refreshPreview, resizePreview } from './preview.js';
-import { buildTabs, renderPanel } from './panel.js';
+import { renderPanel } from './panel.js';
 import { openPublish, discardChanges } from './publish.js';
 import { showSetup, hideSetup } from './setup.js';
 import { guardWindowDrops } from './dropzone.js';
@@ -35,7 +35,6 @@ function boot() {
 
 function start() {
   hooks.boot = boot;
-  buildTabs();
   document.querySelectorAll('.seg button').forEach(function (b) {
     b.addEventListener('click', function () {
       state.mode = b.dataset.mode;

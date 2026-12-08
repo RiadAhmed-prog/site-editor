@@ -2,19 +2,31 @@
 import { $, h, fill } from './dom.js';
 import { state, hooks } from './store.js';
 import { scrollPreviewTo } from './preview.js';
-import { TABS, tabById } from './tabs/index.js';
+import { CONTENT_TABS, TOOL_TABS, tabById } from './tabs/index.js';
+import { sectionTabs, addSection } from './tabs/sections.js';
 
+function tabButton(t) {
+  return h('button', { type: 'button', role: 'tab', 'data-tab': t.id, text: t.label, onclick: function () { showTab(t.id); } });
+}
+
+// Drawn again whenever the content changes, because added sections have tabs of their own.
 export function buildTabs() {
-  fill($('.tabs'), TABS.map(function (t) {
-    return h('button', { type: 'button', role: 'tab', 'data-tab': t.id, text: t.label, onclick: function () { showTab(t.id); } });
-  }));
+  fill($('.tabs'),
+    CONTENT_TABS.map(tabButton),
+    sectionTabs().map(function (t) { var b = tabButton(t); b.classList.add('custom-tab'); return b; }),
+    h('button', { type: 'button', class: 'add-tab', text: '+ New section', title: 'Add a part to your page, like Awards, Teaching or Talks',
+      onclick: function () { addSection(); scrollPreviewTo('.footer'); } }),
+    TOOL_TABS.map(tabButton));
 }
 
 export function renderPanel() {
   var pane = $('#editor-pane');
   var top = pane.scrollTop;
   var panel = $('#panel');
-  fill(panel, tabById(state.tab).render());
+  var tab = tabById(state.tab);
+  state.tab = tab.id;   // a removed section's tab falls back to the first tab
+  buildTabs();
+  fill(panel, tab.render());
   pane.scrollTop = top;
   document.querySelectorAll('.tabs button').forEach(function (b) {
     b.setAttribute('aria-selected', b.dataset.tab === state.tab ? 'true' : 'false');

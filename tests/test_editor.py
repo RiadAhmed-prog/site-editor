@@ -86,6 +86,34 @@ class BuildTests(unittest.TestCase):
         self.assertNotIn('class="portrait"', page)
         self.assertNotIn('og:image', page)
 
+    def test_sections_the_person_adds(self):
+        site = self.site(sections=[
+            {'id': 'awards', 'title': 'Awards', 'layout': 'rows',
+             'items': [{'bold': 'Best Paper', 'rest': 'RSS', 'when': '2026', 'details': ''}, {'bold': '', 'rest': '', 'when': ''}]},
+            {'id': 'teaching', 'title': 'Teaching', 'layout': 'text', 'paragraphs': ['I teach **robotics**.', '  '],
+             'items': [{'bold': 'kept for later', 'rest': '', 'when': ''}]},
+            {'id': 'empty', 'title': 'Nothing yet', 'layout': 'rows', 'items': []},
+            {'id': 'untitled', 'title': '', 'layout': 'text', 'paragraphs': ['no heading, so not shown']},
+        ])
+        page = build.build(site, 'x')
+        self.assertIn('<section id="s-awards" class="custom">\n    <h2>Awards</h2>\n    <ul class="rows">', page)
+        self.assertIn('<strong>Best Paper</strong>, RSS', page)
+        self.assertIn('I teach <strong>robotics</strong>.', page)
+        self.assertNotIn('kept for later', page)           # the list is kept, but this section shows paragraphs
+        self.assertNotIn('Nothing yet', page)
+        self.assertNotIn('no heading', page)
+        # By default added sections come after the built-in ones, in the order they were added.
+        self.assertLess(page.index('id="education"'), page.index('id="s-awards"'))
+        self.assertLess(page.index('id="s-awards"'), page.index('id="s-teaching"'))
+
+    def test_order_of_the_parts(self):
+        site = self.site(sections=[{'id': 'awards', 'title': 'Awards', 'layout': 'text', 'paragraphs': ['x']}],
+                         order=['awards', 'education', 'bogus', 'awards'])
+        self.assertEqual(build.section_order(site), ['awards', 'education', 'news', 'publications', 'experience'])
+        page = build.build(site, 'x')
+        positions = [page.index(m) for m in ('id="s-awards"', 'id="education"', 'id="news"', 'id="publications"', 'id="experience"')]
+        self.assertEqual(positions, sorted(positions))
+
     def test_headings_and_link_color(self):
         page = build.build(self.site(headings={'publications': 'Projects'}, theme={'accent': '#aa3300'}), 'x')
         self.assertIn('<h2>Projects</h2>', page)
@@ -125,6 +153,23 @@ class ContentTests(unittest.TestCase):
         self.assertNotIn('cv_file', site)
         with self.assertRaises(UserError):
             content.clean_site({'name': 'no lists'})
+
+    def test_clean_sections(self):
+        site = content.clean_site({'publications': [], 'sections': [
+            {'id': 'News', 'title': 'Clashes with a built-in id', 'layout': 'weird', 'items': [{'bold': 1, 'x': 'dropped'}]},
+            {'id': 'Talks & Posters!', 'title': 'Talks', 'layout': 'text', 'paragraphs': ['a', 5]},
+            {'id': 'talks-posters', 'title': 'Same id again'},
+            'not a section',
+        ], 'order': ['talks-posters', 'news']})
+        self.assertEqual([s['id'] for s in site['sections']], ['news-2', 'talks-posters', 'talks-posters-2'])
+        self.assertEqual(site['sections'][0]['layout'], 'rows')
+        self.assertEqual(site['sections'][0]['items'], [{'bold': '1', 'rest': '', 'when': '', 'details': ''}])
+        self.assertEqual(site['sections'][1]['paragraphs'], ['a'])
+        self.assertEqual(site['order'][:2], ['talks-posters', 'news'])
+        # Nothing added and nothing moved: site.json stays as tidy as before.
+        plain = content.clean_site({'publications': [], 'sections': [], 'order': ['news', 'publications']})
+        self.assertNotIn('sections', plain)
+        self.assertNotIn('order', plain)
 
     def test_private_files(self):
         for path in ('.git/config', 'notes.db', 'assets/.DS_Store', '.env', '.claude/settings.json'):
